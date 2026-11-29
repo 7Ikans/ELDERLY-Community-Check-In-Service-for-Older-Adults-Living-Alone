@@ -9,6 +9,7 @@ export interface DemoAuthUser {
   phone: string | null;
   rtId: string;
   microCluster: string | null;
+  isAvailable: boolean;
   isUnavailable: boolean;
 }
 
@@ -51,6 +52,7 @@ export async function demoAuth(
           phone: true,
           rtId: true,
           microCluster: true,
+          isAvailable: true,
           isUnavailable: true,
         },
       });
@@ -65,6 +67,7 @@ export async function demoAuth(
           phone: true,
           rtId: true,
           microCluster: true,
+          isAvailable: true,
           isUnavailable: true,
         },
       });

@@ -28,40 +28,39 @@ class MainShellScreen extends ConsumerWidget {
   const MainShellScreen({super.key});
 
   List<_RbacTabItem> _tabsForRole(UserRole role) {
-    final items = <_RbacTabItem>[
+    return <_RbacTabItem>[
       _RbacTabItem(
         label: role.homeTabLabel,
         icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
+        selectedIcon: Icons.home_rounded,
         page: const HomeTab(),
       ),
       if (role.hasRosterTab)
         const _RbacTabItem(
           label: 'Piket & Kunjungan',
-          icon: Icons.assignment_turned_in_outlined,
-          selectedIcon: Icons.assignment_turned_in,
+          icon: Icons.calendar_today_outlined,
+          selectedIcon: Icons.calendar_today_rounded,
           page: RosterCheckinTab(),
         ),
       const _RbacTabItem(
         label: 'Peringatan',
-        icon: Icons.notifications_active_outlined,
-        selectedIcon: Icons.notifications_active,
+        icon: Icons.notifications_none_rounded,
+        selectedIcon: Icons.notifications_active_rounded,
         page: AlertsTab(),
       ),
       const _RbacTabItem(
         label: 'Riwayat',
-        icon: Icons.history_outlined,
-        selectedIcon: Icons.history,
+        icon: Icons.bar_chart_rounded,
+        selectedIcon: Icons.bar_chart_rounded,
         page: HistoryTab(),
       ),
       const _RbacTabItem(
         label: 'Pengaturan',
-        icon: Icons.settings_outlined,
-        selectedIcon: Icons.settings,
+        icon: Icons.tune_rounded,
+        selectedIcon: Icons.tune_rounded,
         page: SettingsTab(),
       ),
     ];
-    return items;
   }
 
   @override
@@ -78,6 +77,7 @@ class MainShellScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 16,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -85,7 +85,7 @@ class MainShellScreen extends ConsumerWidget {
             Text(
               '${session.role.label} • ${session.displayName}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.emeraldDark,
+                    color: AppColors.emeraldPrimary,
                     fontWeight: FontWeight.w600,
                   ),
             ),
@@ -93,12 +93,12 @@ class MainShellScreen extends ConsumerWidget {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 14),
             child: ActionChip(
               key: const Key('appbar-switch-role-button'),
               avatar: const Icon(
                 Icons.swap_horiz_rounded,
-                size: 18,
+                size: 16,
                 color: AppColors.emeraldDark,
               ),
               label: const Text(
@@ -111,6 +111,7 @@ class MainShellScreen extends ConsumerWidget {
               ),
               backgroundColor: AppColors.emeraldSoft,
               side: const BorderSide(color: AppColors.emeraldBorder),
+              shape: const StadiumBorder(),
               onPressed: () => showRoleSwitcherSheet(context, ref),
             ),
           ),
@@ -120,19 +121,36 @@ class MainShellScreen extends ConsumerWidget {
         index: currentIndex,
         children: tabs.map((tab) => tab.page).toList(),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: currentIndex,
-        onDestinationSelected: (index) {
-          ref.read(activeTabIndexProvider.notifier).setIndex(index);
-        },
-        destinations: [
-          for (final tab in tabs)
-            NavigationDestination(
-              icon: Icon(tab.icon),
-              selectedIcon: Icon(tab.selectedIcon),
-              label: tab.label,
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: AppColors.cardSurface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: const Border(
+            top: BorderSide(color: AppColors.borderSubtle),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, -4),
             ),
-        ],
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: NavigationBar(
+          selectedIndex: currentIndex,
+          onDestinationSelected: (index) {
+            ref.read(activeTabIndexProvider.notifier).setIndex(index);
+          },
+          destinations: [
+            for (final tab in tabs)
+              NavigationDestination(
+                icon: Icon(tab.icon),
+                selectedIcon: Icon(tab.selectedIcon),
+                label: tab.label,
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -14,7 +14,7 @@ async function main() {
   const now = new Date();
   const expiresIn30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-  // 1. 3 Demo Users (ADMIN_RT, VOLUNTEER, FAMILY)
+  // 1. Demo Users (ADMIN_RT, 2 VOLUNTEER: Utama & Cadangan, FAMILY)
   const adminRt = await prisma.user.upsert({
     where: { id: 'demo-admin-rt' },
     update: {
@@ -23,6 +23,7 @@ async function main() {
       phone: '081234560001',
       rtId: 'RT-01',
       microCluster: null,
+      isAvailable: true,
       isUnavailable: false,
     },
     create: {
@@ -32,11 +33,12 @@ async function main() {
       phone: '081234560001',
       rtId: 'RT-01',
       microCluster: null,
+      isAvailable: true,
       isUnavailable: false,
     },
   });
 
-  const volunteer = await prisma.user.upsert({
+  const volunteerPrimary = await prisma.user.upsert({
     where: { id: 'demo-volunteer' },
     update: {
       name: 'Mbak Siti Aminah',
@@ -44,6 +46,7 @@ async function main() {
       phone: '081234560002',
       rtId: 'RT-01',
       microCluster: 'Klaster A',
+      isAvailable: true,
       isUnavailable: false,
     },
     create: {
@@ -53,6 +56,30 @@ async function main() {
       phone: '081234560002',
       rtId: 'RT-01',
       microCluster: 'Klaster A',
+      isAvailable: true,
+      isUnavailable: false,
+    },
+  });
+
+  const volunteerBackup = await prisma.user.upsert({
+    where: { id: 'demo-volunteer-backup' },
+    update: {
+      name: 'Pak Joko Susilo',
+      role: Role.VOLUNTEER,
+      phone: '081234560004',
+      rtId: 'RT-01',
+      microCluster: 'Klaster B',
+      isAvailable: true,
+      isUnavailable: false,
+    },
+    create: {
+      id: 'demo-volunteer-backup',
+      name: 'Pak Joko Susilo',
+      role: Role.VOLUNTEER,
+      phone: '081234560004',
+      rtId: 'RT-01',
+      microCluster: 'Klaster B',
+      isAvailable: true,
       isUnavailable: false,
     },
   });
@@ -65,6 +92,7 @@ async function main() {
       phone: '081234560003',
       rtId: 'RT-01',
       microCluster: null,
+      isAvailable: true,
       isUnavailable: false,
     },
     create: {
@@ -74,11 +102,43 @@ async function main() {
       phone: '081234560003',
       rtId: 'RT-01',
       microCluster: null,
+      isAvailable: true,
       isUnavailable: false,
     },
   });
 
-  // 2. 3 Dummy Elders
+  // 2. Micro-Clusters (2–3 rumah per klaster)
+  const clusterA = await prisma.microCluster.upsert({
+    where: { id: 'cluster-a' },
+    update: {
+      rtId: 'RT-01',
+      name: 'Klaster A',
+      areaNote: 'Gang Melati (No. 12–15)',
+    },
+    create: {
+      id: 'cluster-a',
+      rtId: 'RT-01',
+      name: 'Klaster A',
+      areaNote: 'Gang Melati (No. 12–15)',
+    },
+  });
+
+  const clusterB = await prisma.microCluster.upsert({
+    where: { id: 'cluster-b' },
+    update: {
+      rtId: 'RT-01',
+      name: 'Klaster B',
+      areaNote: 'Gang Kenanga (No. 4)',
+    },
+    create: {
+      id: 'cluster-b',
+      rtId: 'RT-01',
+      name: 'Klaster B',
+      areaNote: 'Gang Kenanga (No. 4)',
+    },
+  });
+
+  // 3. Dummy Elders linked to MicroClusters & Primary/Backup Volunteers
   const elder1 = await prisma.elder.upsert({
     where: { id: 'elder-1' },
     update: {
@@ -87,7 +147,8 @@ async function main() {
       age: 72,
       address: 'Jl. Melati No. 12',
       houseNumber: '12',
-      microCluster: 'Klaster A',
+      microCluster: clusterA.name,
+      microClusterId: clusterA.id,
       medicalHistory: 'Catatan keluarga: riwayat tekanan darah cenderung tinggi & nyeri sendi lutut',
       notes: 'Suka dikunjungi pagi hari sekitar pukul 08.00.',
       explicitConsent: true,
@@ -95,7 +156,8 @@ async function main() {
       monitoringMode: MonitoringMode.SMARTBAND,
       currentStatusColor: VitalStatusColor.HIJAU,
       familyUserId: family.id,
-      primaryVolunteerId: volunteer.id,
+      primaryVolunteerId: volunteerPrimary.id,
+      backupVolunteerId: volunteerBackup.id,
     },
     create: {
       id: 'elder-1',
@@ -104,7 +166,8 @@ async function main() {
       age: 72,
       address: 'Jl. Melati No. 12',
       houseNumber: '12',
-      microCluster: 'Klaster A',
+      microCluster: clusterA.name,
+      microClusterId: clusterA.id,
       medicalHistory: 'Catatan keluarga: riwayat tekanan darah cenderung tinggi & nyeri sendi lutut',
       notes: 'Suka dikunjungi pagi hari sekitar pukul 08.00.',
       explicitConsent: true,
@@ -112,7 +175,8 @@ async function main() {
       monitoringMode: MonitoringMode.SMARTBAND,
       currentStatusColor: VitalStatusColor.HIJAU,
       familyUserId: family.id,
-      primaryVolunteerId: volunteer.id,
+      primaryVolunteerId: volunteerPrimary.id,
+      backupVolunteerId: volunteerBackup.id,
     },
   });
 
@@ -124,7 +188,8 @@ async function main() {
       age: 78,
       address: 'Jl. Melati No. 15',
       houseNumber: '15',
-      microCluster: 'Klaster A',
+      microCluster: clusterA.name,
+      microClusterId: clusterA.id,
       medicalHistory: 'Catatan keluarga: rutin kontrol gula darah dan obat pagi',
       notes: 'Pendengaran agak berkurang, ketuk pintu agak keras.',
       explicitConsent: true,
@@ -132,7 +197,8 @@ async function main() {
       monitoringMode: MonitoringMode.SMARTBAND,
       currentStatusColor: VitalStatusColor.KUNING,
       familyUserId: null,
-      primaryVolunteerId: volunteer.id,
+      primaryVolunteerId: volunteerPrimary.id,
+      backupVolunteerId: volunteerBackup.id,
     },
     create: {
       id: 'elder-2',
@@ -141,7 +207,8 @@ async function main() {
       age: 78,
       address: 'Jl. Melati No. 15',
       houseNumber: '15',
-      microCluster: 'Klaster A',
+      microCluster: clusterA.name,
+      microClusterId: clusterA.id,
       medicalHistory: 'Catatan keluarga: rutin kontrol gula darah dan obat pagi',
       notes: 'Pendengaran agak berkurang, ketuk pintu agak keras.',
       explicitConsent: true,
@@ -149,7 +216,8 @@ async function main() {
       monitoringMode: MonitoringMode.SMARTBAND,
       currentStatusColor: VitalStatusColor.KUNING,
       familyUserId: null,
-      primaryVolunteerId: volunteer.id,
+      primaryVolunteerId: volunteerPrimary.id,
+      backupVolunteerId: volunteerBackup.id,
     },
   });
 
@@ -161,7 +229,8 @@ async function main() {
       age: 69,
       address: 'Jl. Kenanga No. 4',
       houseNumber: '4',
-      microCluster: 'Klaster B',
+      microCluster: clusterB.name,
+      microClusterId: clusterB.id,
       medicalHistory: 'Catatan keluarga: sering mengeluh tidak nyaman di lambung bila telat makan',
       notes: 'Sementara menggunakan Mode Kontingensi (Kunjungan Saja).',
       explicitConsent: true,
@@ -169,7 +238,8 @@ async function main() {
       monitoringMode: MonitoringMode.CONTINGENCY_VISIT_ONLY,
       currentStatusColor: VitalStatusColor.HIJAU,
       familyUserId: null,
-      primaryVolunteerId: null,
+      primaryVolunteerId: volunteerBackup.id,
+      backupVolunteerId: volunteerPrimary.id,
     },
     create: {
       id: 'elder-3',
@@ -178,7 +248,8 @@ async function main() {
       age: 69,
       address: 'Jl. Kenanga No. 4',
       houseNumber: '4',
-      microCluster: 'Klaster B',
+      microCluster: clusterB.name,
+      microClusterId: clusterB.id,
       medicalHistory: 'Catatan keluarga: sering mengeluh tidak nyaman di lambung bila telat makan',
       notes: 'Sementara menggunakan Mode Kontingensi (Kunjungan Saja).',
       explicitConsent: true,
@@ -186,11 +257,79 @@ async function main() {
       monitoringMode: MonitoringMode.CONTINGENCY_VISIT_ONLY,
       currentStatusColor: VitalStatusColor.HIJAU,
       familyUserId: null,
-      primaryVolunteerId: null,
+      primaryVolunteerId: volunteerBackup.id,
+      backupVolunteerId: volunteerPrimary.id,
     },
   });
 
-  // 3. Devices
+  // 4. Duty Roster (Jadwal Piket & Urutan Relawan Utama -> Relawan Cadangan)
+  await prisma.dutyRoster.upsert({
+    where: { id: 'roster-cluster-a-pagi' },
+    update: {
+      rtId: 'RT-01',
+      microClusterId: clusterA.id,
+      scheduleLabel: 'Kunjungan Pagi',
+      visitWindowStart: '07:00',
+      visitWindowEnd: '10:00',
+      visitDays: 'Setiap Hari',
+      primaryVolunteerId: volunteerPrimary.id,
+      backupVolunteerId: volunteerBackup.id,
+      activeVolunteerId: volunteerPrimary.id,
+      isRedirected: false,
+      redirectedAt: null,
+      redirectReason: null,
+    },
+    create: {
+      id: 'roster-cluster-a-pagi',
+      rtId: 'RT-01',
+      microClusterId: clusterA.id,
+      scheduleLabel: 'Kunjungan Pagi',
+      visitWindowStart: '07:00',
+      visitWindowEnd: '10:00',
+      visitDays: 'Setiap Hari',
+      primaryVolunteerId: volunteerPrimary.id,
+      backupVolunteerId: volunteerBackup.id,
+      activeVolunteerId: volunteerPrimary.id,
+      isRedirected: false,
+      redirectedAt: null,
+      redirectReason: null,
+    },
+  });
+
+  await prisma.dutyRoster.upsert({
+    where: { id: 'roster-cluster-b-sore' },
+    update: {
+      rtId: 'RT-01',
+      microClusterId: clusterB.id,
+      scheduleLabel: 'Kunjungan Sore',
+      visitWindowStart: '15:30',
+      visitWindowEnd: '17:30',
+      visitDays: 'Setiap Hari',
+      primaryVolunteerId: volunteerBackup.id,
+      backupVolunteerId: volunteerPrimary.id,
+      activeVolunteerId: volunteerBackup.id,
+      isRedirected: false,
+      redirectedAt: null,
+      redirectReason: null,
+    },
+    create: {
+      id: 'roster-cluster-b-sore',
+      rtId: 'RT-01',
+      microClusterId: clusterB.id,
+      scheduleLabel: 'Kunjungan Sore',
+      visitWindowStart: '15:30',
+      visitWindowEnd: '17:30',
+      visitDays: 'Setiap Hari',
+      primaryVolunteerId: volunteerBackup.id,
+      backupVolunteerId: volunteerPrimary.id,
+      activeVolunteerId: volunteerBackup.id,
+      isRedirected: false,
+      redirectedAt: null,
+      redirectReason: null,
+    },
+  });
+
+  // 5. Devices
   await prisma.device.upsert({
     where: { deviceId: 'BAND-001' },
     update: {
@@ -243,7 +382,7 @@ async function main() {
     },
   });
 
-  // 4. Default Clinical Baseline Thresholds (7 hari pertama)
+  // 6. Default Clinical Baseline Thresholds (7 hari pertama)
   for (const elder of [elder1, elder2, elder3]) {
     await prisma.threshold.upsert({
       where: { elderId: elder.id },
@@ -267,7 +406,7 @@ async function main() {
     });
   }
 
-  // 5. Vital Logs
+  // 7. Vital Logs
   await prisma.vitalLog.upsert({
     where: { id: 'vital-demo-1' },
     update: {
@@ -334,12 +473,12 @@ async function main() {
     },
   });
 
-  // 6. Check-Ins
+  // 8. Check-Ins
   await prisma.checkIn.upsert({
     where: { id: 'checkin-demo-1' },
     update: {
       elderId: elder1.id,
-      volunteerId: volunteer.id,
+      volunteerId: volunteerPrimary.id,
       consciousResponsive: true,
       foodMedicineOk: true,
       complaints: 'Tidak ada keluhan, sarapan sudah dimakan.',
@@ -351,7 +490,7 @@ async function main() {
     create: {
       id: 'checkin-demo-1',
       elderId: elder1.id,
-      volunteerId: volunteer.id,
+      volunteerId: volunteerPrimary.id,
       consciousResponsive: true,
       foodMedicineOk: true,
       complaints: 'Tidak ada keluhan, sarapan sudah dimakan.',
@@ -366,7 +505,7 @@ async function main() {
     where: { id: 'checkin-demo-2' },
     update: {
       elderId: elder2.id,
-      volunteerId: volunteer.id,
+      volunteerId: volunteerPrimary.id,
       consciousResponsive: true,
       foodMedicineOk: true,
       complaints: 'Merasa agak lelah setelah berjalan di teras.',
@@ -378,7 +517,7 @@ async function main() {
     create: {
       id: 'checkin-demo-2',
       elderId: elder2.id,
-      volunteerId: volunteer.id,
+      volunteerId: volunteerPrimary.id,
       consciousResponsive: true,
       foodMedicineOk: true,
       complaints: 'Merasa agak lelah setelah berjalan di teras.',
@@ -416,7 +555,7 @@ async function main() {
     },
   });
 
-  // 7. Sample Non-Diagnostic Early Warning Alert
+  // 9. Sample Non-Diagnostic Early Warning Alert
   await prisma.alert.upsert({
     where: { id: 'alert-demo-1' },
     update: {
@@ -440,7 +579,7 @@ async function main() {
     },
   });
 
-  // 8. Emergency Contact for Ibu Sumarni
+  // 10. Emergency Contact for Ibu Sumarni
   await prisma.emergencyContact.upsert({
     where: { id: 'ec-demo-1' },
     update: {
@@ -461,7 +600,8 @@ async function main() {
   });
 
   console.log('Seed demo selesai:', {
-    users: [adminRt.id, volunteer.id, family.id],
+    users: [adminRt.id, volunteerPrimary.id, volunteerBackup.id, family.id],
+    clusters: [clusterA.id, clusterB.id],
     elders: [elder1.id, elder2.id, elder3.id],
   });
 }

@@ -4,6 +4,7 @@ import express from 'express';
 import { alertsRoutes } from './routes/alerts.routes';
 import { demoRoutes } from './routes/demo.routes';
 import { eldersRoutes } from './routes/elders.routes';
+import { rosterRoutes } from './routes/roster.routes';
 
 dotenv.config();
 
@@ -29,6 +30,7 @@ app.get('/api/v1/health', (_req, res) => {
 app.use('/api/v1/demo', demoRoutes);
 app.use('/api/v1/elders', eldersRoutes);
 app.use('/api/v1/alerts', alertsRoutes);
+app.use('/api/v1/roster', rosterRoutes);
 
 app.listen(port, () => {
   console.log(`Elderly backend berjalan di http://localhost:${port}`);

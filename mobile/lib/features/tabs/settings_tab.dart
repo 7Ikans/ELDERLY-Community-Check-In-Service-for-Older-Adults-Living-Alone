@@ -21,8 +21,16 @@ class SettingsTab extends ConsumerWidget {
     final headers = apiClient.buildHeaders();
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        Text(
+          'Pengaturan Wilayah RT',
+          style: textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -30,40 +38,107 @@ class SettingsTab extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Profil Demo Aktif',
+                  'RT-01 — Ekosistem Elderly',
                   style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text('Nama: ${session.displayName}'),
-                Text('Peran: ${session.role.label} (${session.role.apiValue})'),
-                Text('User ID: ${session.userId}'),
-                if (session.microCluster != null)
-                  Text('Mikro-Klaster: ${session.microCluster}'),
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.emeraldSoft,
-                    borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 4),
+                Text(
+                  'Pengguna Aktif: ${session.displayName} (${session.role.label})',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
                   ),
-                  child: Text(
-                    'Header Otomatis Request HTTP:\n'
-                    'x-demo-user-id: ${headers['x-demo-user-id']}\n'
-                    'x-demo-role: ${headers['x-demo-role']}',
+                ),
+                if (session.microCluster != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Mikro-Klaster: ${session.microCluster}',
                     style: textTheme.bodySmall?.copyWith(
                       color: AppColors.emeraldDark,
                       fontWeight: FontWeight.w600,
                     ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // Kartu Navy Gelap terinspirasi desain Pengaturan Wilayah RT
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.navyDark,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Header Otomatis Request HTTP (Mode Demo)',
+                style: textTheme.bodySmall?.copyWith(
+                  color: Colors.white70,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'x-demo-user-id: ${headers['x-demo-user-id']}',
+                style: textTheme.titleSmall?.copyWith(
+                  color: AppColors.statusHijau,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                'x-demo-role: ${headers['x-demo-role']}',
+                style: textTheme.titleSmall?.copyWith(
+                  color: AppColors.statusHijau,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Batas Waktu Tunggu Relawan Utama',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Otomatis oper ke relawan cadangan bila belum diklaim',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '3 Menit ›',
+                  style: textTheme.titleSmall?.copyWith(
+                    color: AppColors.emeraldPrimary,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -72,18 +147,11 @@ class SettingsTab extends ConsumerWidget {
               children: [
                 Text(
                   'Pintas Ganti Peran Demo',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Ubah peran aktif kapan saja untuk menguji hak akses dan tampilan tab.',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 for (final role in UserRole.values) ...[
                   if (role == session.role)
                     FilledButton.icon(
@@ -103,33 +171,39 @@ class SettingsTab extends ConsumerWidget {
                     ),
                   const SizedBox(height: 8),
                 ],
-                const SizedBox(height: 4),
-                TextButton.icon(
-                  key: const Key('settings-back-to-role-picker'),
-                  onPressed: () {
-                    ref.read(demoRoleProvider.notifier).clearRole();
-                  },
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  label: const Text('Kembali ke Halaman Pilih Peran Demo'),
-                ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.cardSurface,
+            color: AppColors.redSoft,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.borderSubtle),
+            border: Border.all(color: AppColors.redBorder),
           ),
-          child: Text(
-            'Catatan Non-Diagnostik: Aplikasi ini tidak memberikan diagnosis medis. Segera hubungi tenaga medis atau layanan darurat 112 bila ditemukan kondisi darurat saat kunjungan.',
-            style: textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.4,
+          child: TextButton.icon(
+            key: const Key('settings-back-to-role-picker'),
+            onPressed: () {
+              ref.read(demoRoleProvider.notifier).clearRole();
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.redText,
+              padding: const EdgeInsets.symmetric(vertical: 14),
             ),
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text(
+              'Kembali ke Halaman Pilih Peran Demo',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Catatan Non-Diagnostik: Aplikasi ini tidak memberikan diagnosis medis. Segera hubungi tenaga medis atau layanan darurat 112 bila ditemukan kondisi darurat.',
+          style: textTheme.bodySmall?.copyWith(
+            color: AppColors.textSecondary,
+            height: 1.4,
           ),
         ),
       ],

@@ -24,6 +24,40 @@ class ElderlyApp extends ConsumerWidget {
       title: 'Elderly',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      builder: (context, child) {
+        if (child == null) return const SizedBox.shrink();
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            // Pada browser desktop lebar, tampilkan bingkai mobile terpusat agar proporsional
+            if (constraints.maxWidth > 520) {
+              return ColoredBox(
+                color: AppColors.canvasBackdrop,
+                child: Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceBackground,
+                      border: Border.symmetric(
+                        vertical: BorderSide(color: AppColors.borderSubtle),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 24,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: child,
+                  ),
+                ),
+              );
+            }
+            return child;
+          },
+        );
+      },
       home: activeSession == null
           ? const RoleSwitcherScreen()
           : const MainShellScreen(),
