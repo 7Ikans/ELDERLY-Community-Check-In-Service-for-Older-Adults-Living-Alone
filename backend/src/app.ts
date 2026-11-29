@@ -1,0 +1,37 @@
+import cors from 'cors';
+import dotenv from 'dotenv';
+import express from 'express';
+import { alertsRoutes } from './routes/alerts.routes';
+import { demoRoutes } from './routes/demo.routes';
+import { eldersRoutes } from './routes/elders.routes';
+
+dotenv.config();
+
+const app = express();
+const port = Number(process.env.PORT ?? 3000);
+
+app.use(
+  cors({
+    origin: '*',
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-demo-user-id', 'x-demo-role'],
+  }),
+);
+app.use(express.json());
+
+app.get('/api/v1/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'elderly-backend',
+    disclaimer: 'Sistem pemantauan komunitas dan peringatan dini non-diagnostik.',
+  });
+});
+
+app.use('/api/v1/demo', demoRoutes);
+app.use('/api/v1/elders', eldersRoutes);
+app.use('/api/v1/alerts', alertsRoutes);
+
+app.listen(port, () => {
+  console.log(`Elderly backend berjalan di http://localhost:${port}`);
+});
+
+export default app;

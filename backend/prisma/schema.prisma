@@ -1,0 +1,230 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN_RT
+  VOLUNTEER
+  FAMILY
+}
+
+enum MonitoringMode {
+  SMARTBAND
+  CONTINGENCY_VISIT_ONLY
+}
+
+enum CheckInStatus {
+  AMAN
+  BUTUH_PERHATIAN
+  DARURAT
+}
+
+enum AlertType {
+  SMART_FALL_ALERT
+  MEDICAL_EARLY_WARNING
+  MISSED_CHECKIN
+  NEW_CHECKIN_PROOF
+  BAND_REMOVED
+  BAND_OFFLINE
+}
+
+enum AlertState {
+  SEARCHING
+  CLAIMED
+  RESOLVED
+}
+
+enum VisitOutcome {
+  AMAN
+  BUTUH_BANTUAN_MEDIS
+  TIDAK_DI_RUMAH
+  ALARM_PALSU
+}
+
+enum VitalStatusColor {
+  HIJAU
+  KUNING
+  MERAH
+}
+
+model User {
+  id              String   @id @default(cuid())
+  name            String
+  role            Role
+  phone           String?
+  rtId            String   @default("RT-01")
+  microCluster    String?
+  isUnavailable   Boolean  @default(false)
+  quietHoursStart String?
+  quietHoursEnd   String?
+  fcmToken        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  familyElders    Elder[]             @relation("FamilyElders")
+  assignedElders  Elder[]             @relation("PrimaryVolunteerElders")
+  backupElders    Elder[]             @relation("BackupVolunteerElders")
+  checkIns        CheckIn[]
+  claimedAlerts   Alert[]             @relation("ClaimedAlerts")
+  resolvedAlerts  Alert[]             @relation("ResolvedAlerts")
+  thresholdAudits ThresholdAuditLog[]
+}
+
+model Elder {
+  id                 String           @id @default(cuid())
+  rtId               String           @default("RT-01")
+  name               String
+  age                Int
+  address            String
+  houseNumber        String
+  microCluster       String
+  medicalHistory     String?
+  notes              String?
+  explicitConsent    Boolean          @default(true)
+  consentGivenAt     DateTime?
+  monitoringMode     MonitoringMode   @default(SMARTBAND)
+  isPausedAway       Boolean          @default(false)
+  pausedAwayReason   String?
+  photoRetentionDays Int              @default(30)
+  currentStatusColor VitalStatusColor @default(HIJAU)
+
+  familyUserId       String?
+  familyUser         User?   @relation("FamilyElders", fields: [familyUserId], references: [id], onDelete: SetNull)
+  primaryVolunteerId String?
+  primaryVolunteer   User?   @relation("PrimaryVolunteerElders", fields: [primaryVolunteerId], references: [id], onDelete: SetNull)
+  backupVolunteerId  String?
+  backupVolunteer    User?   @relation("BackupVolunteerElders", fields: [backupVolunteerId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  device            Device?
+  threshold         Threshold?
+  checkIns          CheckIn[]
+  alerts            Alert[]
+  vitalLogs         VitalLog[]
+  emergencyContacts EmergencyContact[]
+}
+
+model Device {
+  id              String    @id @default(cuid())
+  deviceId        String    @unique
+  elderId         String?   @unique
+  elder           Elder?    @relation(fields: [elderId], references: [id], onDelete: SetNull)
+  isOnline        Boolean   @default(false)
+  lastSeenAt      DateTime?
+  battery         Int       @default(100)
+  charging        Boolean   @default(false)
+  worn            Boolean   @default(true)
+  removedSince    DateTime?
+  wifiProvisioned Boolean   @default(false)
+  pairedAt        DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Threshold {
+  id                   String   @id @default(cuid())
+  elderId              String   @unique
+  elder                Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  spo2Min              Int      @default(95)
+  bpmMin               Int      @default(60)
+  bpmMax               Int      @default(100)
+  skinTempMin          Float    @default(32.0)
+  skinTempMax          Float    @default(35.0)
+  usingGeneralBaseline Boolean  @default(true)
+  updatedAt            DateTime @updatedAt
+
+  audits ThresholdAuditLog[]
+}
+
+model ThresholdAuditLog {
+  id          String    @id @default(cuid())
+  thresholdId String
+  threshold   Threshold @relation(fields: [thresholdId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oldValue    Json
+  newValue    Json
+  createdAt   DateTime  @default(now())
+}
+
+model CheckIn {
+  id                  String        @id @default(cuid())
+  elderId             String
+  elder               Elder         @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  volunteerId         String
+  volunteer           User          @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+  consciousResponsive Boolean       @default(true)
+  foodMedicineOk      Boolean       @default(true)
+  complaints          String?
+  status              CheckInStatus @default(AMAN)
+  photoUrl            String?
+  noPhotoReason       String?
+  photoExpiresAt      DateTime?
+  serverTimestamp     DateTime      @default(now())
+  createdAt           DateTime      @default(now())
+
+  @@index([elderId, createdAt])
+}
+
+model Alert {
+  id                 String        @id @default(cuid())
+  elderId            String
+  elder              Elder         @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  type               AlertType
+  state              AlertState    @default(SEARCHING)
+  title              String
+  description        String?
+  vitalSnapshot      Json?
+  escalationLevel    Int           @default(0)
+  handledByFamily    Boolean       @default(false)
+  claimedById        String?
+  claimedBy          User?         @relation("ClaimedAlerts", fields: [claimedById], references: [id], onDelete: SetNull)
+  claimedAt          DateTime?
+  resolvedById       String?
+  resolvedBy         User?         @relation("ResolvedAlerts", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt         DateTime?
+  visitOutcome       VisitOutcome?
+  resolutionNotes    String?
+  resolutionPhotoUrl String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@index([elderId, state, createdAt])
+}
+
+model VitalLog {
+  id            String           @id @default(cuid())
+  elderId       String
+  elder         Elder            @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  deviceId      String
+  seq           Int?
+  bpm           Int
+  spo2          Int
+  temp          Float
+  signalQuality Int
+  battery       Int
+  charging      Boolean          @default(false)
+  worn          Boolean          @default(true)
+  statusColor   VitalStatusColor @default(HIJAU)
+  recordedAt    DateTime         @default(now())
+
+  @@index([elderId, recordedAt])
+}
+
+model EmergencyContact {
+  id              String   @id @default(cuid())
+  elderId         String
+  elder           Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  name            String
+  relation        String
+  phone           String
+  consentApproved Boolean  @default(true)
+  createdAt       DateTime @default(now())
+}
