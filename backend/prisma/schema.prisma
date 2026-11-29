@@ -59,6 +59,7 @@ model User {
   phone           String?
   rtId            String   @default("RT-01")
   microCluster    String?
+  isAvailable     Boolean  @default(true)
   isUnavailable   Boolean  @default(false)
   quietHoursStart String?
   quietHoursEnd   String?
@@ -69,6 +70,9 @@ model User {
   familyElders    Elder[]             @relation("FamilyElders")
   assignedElders  Elder[]             @relation("PrimaryVolunteerElders")
   backupElders    Elder[]             @relation("BackupVolunteerElders")
+  primaryRosters  DutyRoster[]        @relation("RosterPrimaryVolunteer")
+  backupRosters   DutyRoster[]        @relation("RosterBackupVolunteer")
+  activeRosters   DutyRoster[]        @relation("RosterActiveVolunteer")
   checkIns        CheckIn[]
   claimedAlerts   Alert[]             @relation("ClaimedAlerts")
   resolvedAlerts  Alert[]             @relation("ResolvedAlerts")
@@ -83,6 +87,8 @@ model Elder {
   address            String
   houseNumber        String
   microCluster       String
+  microClusterId     String?
+  microClusterRef    MicroCluster?    @relation(fields: [microClusterId], references: [id], onDelete: SetNull)
   medicalHistory     String?
   notes              String?
   explicitConsent    Boolean          @default(true)
@@ -109,6 +115,44 @@ model Elder {
   alerts            Alert[]
   vitalLogs         VitalLog[]
   emergencyContacts EmergencyContact[]
+}
+
+model MicroCluster {
+  id        String       @id @default(cuid())
+  rtId      String       @default("RT-01")
+  name      String
+  areaNote  String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  elders  Elder[]
+  rosters DutyRoster[]
+
+  @@index([rtId])
+}
+
+model DutyRoster {
+  id                 String       @id @default(cuid())
+  rtId               String       @default("RT-01")
+  microClusterId     String
+  microCluster       MicroCluster @relation(fields: [microClusterId], references: [id], onDelete: Cascade)
+  scheduleLabel      String
+  visitWindowStart   String
+  visitWindowEnd     String
+  visitDays          String       @default("Setiap Hari")
+  primaryVolunteerId String
+  primaryVolunteer   User         @relation("RosterPrimaryVolunteer", fields: [primaryVolunteerId], references: [id], onDelete: Restrict)
+  backupVolunteerId  String
+  backupVolunteer    User         @relation("RosterBackupVolunteer", fields: [backupVolunteerId], references: [id], onDelete: Restrict)
+  activeVolunteerId  String
+  activeVolunteer    User         @relation("RosterActiveVolunteer", fields: [activeVolunteerId], references: [id], onDelete: Restrict)
+  isRedirected       Boolean      @default(false)
+  redirectedAt       DateTime?
+  redirectReason     String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@index([rtId, microClusterId])
 }
 
 model Device {

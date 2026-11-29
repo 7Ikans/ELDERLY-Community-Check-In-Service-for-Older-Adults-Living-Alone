@@ -16,7 +16,13 @@ function buildElderScopeWhere(user: DemoAuthUser): Prisma.ElderWhereInput {
       OR: [
         { microCluster: user.microCluster ?? '__none__' },
         { primaryVolunteerId: user.id },
-        { backupVolunteerId: user.id },
+        {
+          microClusterRef: {
+            rosters: {
+              some: { activeVolunteerId: user.id },
+            },
+          },
+        },
       ],
     };
   }

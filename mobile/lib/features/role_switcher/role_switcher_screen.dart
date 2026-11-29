@@ -43,12 +43,8 @@ class RoleSwitcherScreen extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.emeraldPrimary, AppColors.emeraldDark],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
+                  color: AppColors.navyDark,
+                  borderRadius: BorderRadius.circular(22),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,12 +54,12 @@ class RoleSwitcherScreen extends ConsumerWidget {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(12),
+                            color: AppColors.emeraldPrimary.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: const Icon(
                             Icons.health_and_safety_outlined,
-                            color: Colors.white,
+                            color: AppColors.statusHijau,
                             size: 28,
                           ),
                         ),
@@ -82,7 +78,7 @@ class RoleSwitcherScreen extends ConsumerWidget {
                               Text(
                                 'Pemantauan Komunitas & Gelang Pintar Lansia',
                                 style: textTheme.bodySmall?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.9),
+                                  color: Colors.white70,
                                 ),
                               ),
                             ],
@@ -97,26 +93,26 @@ class RoleSwitcherScreen extends ConsumerWidget {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         'Mode Demo Hackathon — Pilih peran untuk langsung menguji RBAC & alur kerja tanpa login.',
                         style: textTheme.bodySmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
+                          color: AppColors.statusHijau,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.emeraldSoft,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppColors.emeraldBorder),
                 ),
                 child: Row(
@@ -140,22 +136,22 @@ class RoleSwitcherScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               Text(
                 'Pilih Peran Demo',
                 style: textTheme.titleLarge?.copyWith(
                   color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'Peran aktif otomatis dikirim melalui header HTTP ke backend.',
-                style: textTheme.bodyMedium?.copyWith(
+                style: textTheme.bodySmall?.copyWith(
                   color: AppColors.textSecondary,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               for (final role in UserRole.values) ...[
                 _RoleCardButton(
                   key: Key('role-button-${role.apiValue}'),
@@ -209,7 +205,7 @@ class _RoleCardButton extends StatelessWidget {
                   color: AppColors.emeraldSoft,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: AppColors.emeraldPrimary, size: 26),
+                child: Icon(icon, color: AppColors.emeraldPrimary, size: 24),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -221,7 +217,7 @@ class _RoleCardButton extends StatelessWidget {
                         Text(
                           role.label,
                           style: textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             color: AppColors.textPrimary,
                           ),
                         ),
@@ -249,8 +245,8 @@ class _RoleCardButton extends StatelessWidget {
                     Text(
                       role.defaultDisplayName,
                       style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.emeraldDark,
-                        fontWeight: FontWeight.w600,
+                        color: AppColors.emeraldPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -265,7 +261,7 @@ class _RoleCardButton extends StatelessWidget {
                     Text(
                       tabSummary,
                       style: textTheme.labelSmall?.copyWith(
-                        color: AppColors.emeraldPrimary,
+                        color: AppColors.navyDark,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -276,7 +272,7 @@ class _RoleCardButton extends StatelessWidget {
               const Icon(
                 Icons.arrow_forward_ios_rounded,
                 size: 16,
-                color: AppColors.emeraldPrimary,
+                color: AppColors.navyDark,
               ),
             ],
           ),
