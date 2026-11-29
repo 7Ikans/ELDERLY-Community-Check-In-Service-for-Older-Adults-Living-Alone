@@ -31,7 +31,14 @@ class ElderSummary {
     required this.microCluster,
     required this.currentStatusColor,
     required this.monitoringMode,
+    this.houseNumber = '-',
+    this.microClusterId,
     this.medicalHistory,
+    this.notes,
+    this.explicitConsent = true,
+    this.deviceId,
+    this.deviceStatus,
+    this.deviceIsPaired = false,
     this.deviceOnline,
     this.deviceBattery,
     this.latestBpm,
@@ -45,16 +52,26 @@ class ElderSummary {
     final latestVital = (vitalLogs != null && vitalLogs.isNotEmpty)
         ? vitalLogs.first as Map<String, dynamic>
         : null;
+    final parsedDeviceId = device?['deviceId'] as String?;
+    final parsedPaired =
+        device?['isPaired'] as bool? ?? (parsedDeviceId != null);
 
     return ElderSummary(
       id: json['id'] as String,
       name: json['name'] as String,
       age: (json['age'] as num).toInt(),
       address: json['address'] as String,
+      houseNumber: json['houseNumber'] as String? ?? '-',
       microCluster: json['microCluster'] as String? ?? '-',
+      microClusterId: json['microClusterId'] as String?,
       currentStatusColor: json['currentStatusColor'] as String? ?? 'HIJAU',
       monitoringMode: json['monitoringMode'] as String? ?? 'SMARTBAND',
       medicalHistory: json['medicalHistory'] as String?,
+      notes: json['notes'] as String?,
+      explicitConsent: json['explicitConsent'] as bool? ?? true,
+      deviceId: parsedDeviceId,
+      deviceStatus: device?['status'] as String?,
+      deviceIsPaired: parsedPaired,
       deviceOnline: device?['isOnline'] as bool?,
       deviceBattery: (device?['battery'] as num?)?.toInt(),
       latestBpm: (latestVital?['bpm'] as num?)?.toInt(),
@@ -67,10 +84,17 @@ class ElderSummary {
   final String name;
   final int age;
   final String address;
+  final String houseNumber;
   final String microCluster;
+  final String? microClusterId;
   final String currentStatusColor;
   final String monitoringMode;
   final String? medicalHistory;
+  final String? notes;
+  final bool explicitConsent;
+  final String? deviceId;
+  final String? deviceStatus;
+  final bool deviceIsPaired;
   final bool? deviceOnline;
   final int? deviceBattery;
   final int? latestBpm;

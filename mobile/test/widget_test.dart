@@ -116,7 +116,7 @@ void main() {
 
       expect(find.byType(NavigationDestination), findsNWidgets(5));
       expect(find.text('Beranda RT'), findsWidgets);
-      expect(find.text('Piket & Kunjungan'), findsOneWidget);
+      expect(find.text('Piket'), findsOneWidget);
       expect(find.text('Peringatan'), findsOneWidget);
       expect(find.text('Riwayat'), findsOneWidget);
       expect(find.text('Pengaturan'), findsOneWidget);
@@ -134,11 +134,11 @@ void main() {
 
       expect(find.byType(NavigationDestination), findsNWidgets(5));
       expect(find.text('Beranda Relawan'), findsWidgets);
-      expect(find.text('Piket & Kunjungan'), findsOneWidget);
+      expect(find.text('Piket'), findsOneWidget);
       expect(recordedRequests.last.headers['x-demo-user-id'], 'demo-volunteer');
       expect(recordedRequests.last.headers['x-demo-role'], 'VOLUNTEER');
 
-      // 4. Ganti peran ke Keluarga -> 4 tab (tanpa Piket & Kunjungan) & header FAMILY
+      // 4. Ganti peran ke Keluarga -> 4 tab (tanpa Piket) & header FAMILY
       await tester.tap(find.byKey(const Key('appbar-switch-role-button')));
       await tester.pumpAndSettle();
 
@@ -147,7 +147,7 @@ void main() {
 
       expect(find.byType(NavigationDestination), findsNWidgets(4));
       expect(find.text('Beranda Keluarga'), findsWidgets);
-      expect(find.text('Piket & Kunjungan'), findsNothing);
+      expect(find.text('Piket'), findsNothing);
       expect(find.text('Peringatan'), findsOneWidget);
       expect(find.text('Riwayat'), findsOneWidget);
       expect(find.text('Pengaturan'), findsOneWidget);

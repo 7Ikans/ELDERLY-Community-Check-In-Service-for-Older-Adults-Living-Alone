@@ -4,6 +4,9 @@ import '../../core/models/demo_role.dart';
 import '../../core/network/api_client.dart';
 import '../../core/providers/demo_role_provider.dart';
 import '../../core/theme/theme.dart';
+import '../elders/device_pairing_screen.dart';
+import '../elders/elder_edit_sheet.dart';
+import '../elders/elder_registration_wizard.dart';
 
 class HomeTab extends ConsumerWidget {
   const HomeTab({super.key});
@@ -72,8 +75,31 @@ class HomeTab extends ConsumerWidget {
                   size: 20,
                 ),
               ),
-              if (session.role == UserRole.adminRt ||
-                  session.role == UserRole.volunteer) ...[
+              if (session.role == UserRole.adminRt) ...[
+                const SizedBox(width: 6),
+                FilledButton(
+                  key: const Key('admin-add-elder-button'),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ElderRegistrationWizardScreen(),
+                      ),
+                    );
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.emeraldPrimary,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                  ),
+                  child: const Text(
+                    '+ Lansia',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ] else if (session.role == UserRole.volunteer) ...[
                 const SizedBox(width: 6),
                 FilledButton(
                   onPressed: () {
@@ -87,9 +113,9 @@ class HomeTab extends ConsumerWidget {
                       vertical: 10,
                     ),
                   ),
-                  child: Text(
-                    session.role == UserRole.adminRt ? 'Atur Blok' : 'Cek Piket',
-                    style: const TextStyle(fontSize: 12),
+                  child: const Text(
+                    'Cek Piket',
+                    style: TextStyle(fontSize: 12),
                   ),
                 ),
               ],
@@ -110,7 +136,6 @@ class HomeTab extends ConsumerWidget {
                   .length;
               final perluTindak = waspadaCount + daruratCount;
 
-              // Urutkan prioritas: MERAH -> KUNING -> HIJAU (sesuai desain Pantauan RT)
               final sortedElders = [...elders]..sort((a, b) {
                   int rank(String color) => color == 'MERAH'
                       ? 0
@@ -199,6 +224,7 @@ class HomeTab extends ConsumerWidget {
                     for (final elder in sortedElders) ...[
                       _ElderPriorityCard(
                         elder: elder,
+                        isAdminRt: session.role == UserRole.adminRt,
                         showPrivacyNote: session.role == UserRole.volunteer,
                         onActionTap: () {
                           final targetTab =
@@ -209,6 +235,15 @@ class HomeTab extends ConsumerWidget {
                           ref
                               .read(activeTabIndexProvider.notifier)
                               .setIndex(targetTab);
+                        },
+                        onEditProfile: () =>
+                            showEditElderSheet(context, ref, elder),
+                        onManageDevice: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => DevicePairingScreen(elder: elder),
+                            ),
+                          );
                         },
                       ),
                       const SizedBox(height: 10),
@@ -370,13 +405,19 @@ class _SegmentedStatusBar extends StatelessWidget {
 class _ElderPriorityCard extends StatelessWidget {
   const _ElderPriorityCard({
     required this.elder,
+    required this.isAdminRt,
     required this.showPrivacyNote,
     required this.onActionTap,
+    required this.onEditProfile,
+    required this.onManageDevice,
   });
 
   final ElderSummary elder;
+  final bool isAdminRt;
   final bool showPrivacyNote;
   final VoidCallback onActionTap;
+  final VoidCallback onEditProfile;
+  final VoidCallback onManageDevice;
 
   @override
   Widget build(BuildContext context) {
@@ -395,6 +436,10 @@ class _ElderPriorityCard extends StatelessWidget {
             ? AppColors.amberBorder
             : AppColors.borderSubtle;
 
+    final hasPairedDevice = elder.deviceIsPaired && elder.deviceId != null;
+    final isOnline =
+        elder.deviceStatus == 'ONLINE' || elder.deviceOnline == true;
+
     final vitalLine = elder.monitoringMode == 'CONTINGENCY_VISIT_ONLY'
         ? 'Mode Kontingensi (Kunjungan Saja)'
         : [
@@ -402,10 +447,12 @@ class _ElderPriorityCard extends StatelessWidget {
             if (elder.latestSpo2 != null) 'SpO2 ${elder.latestSpo2}%',
             if (elder.latestTemp != null)
               'Suhu ${elder.latestTemp!.toStringAsFixed(1)}°C',
-            if (elder.deviceOnline == true)
-              'Gelang Online (${elder.deviceBattery ?? 0}%)'
+            if (hasPairedDevice)
+              (isOnline
+                  ? '${elder.deviceId} Online (${elder.deviceBattery ?? 100}%)'
+                  : '${elder.deviceId} Offline')
             else
-              'Gelang Offline',
+              'Belum Pairing Gelang',
           ].join(' • ');
 
     return Container(
@@ -499,8 +546,64 @@ class _ElderPriorityCard extends StatelessWidget {
               ],
             ],
           ),
+          if (!showPrivacyNote) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: hasPairedDevice
+                        ? AppColors.emeraldSoft
+                        : AppColors.surfaceBackground,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: hasPairedDevice
+                          ? AppColors.emeraldBorder
+                          : AppColors.borderSubtle,
+                    ),
+                  ),
+                  child: Text(
+                    hasPairedDevice
+                        ? '${elder.deviceId} • ${isOnline ? "Terpasang (ONLINE)" : "Terpasang (OFFLINE)"}'
+                        : 'Belum Pairing Gelang',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: hasPairedDevice
+                          ? AppColors.emeraldDark
+                          : AppColors.textSecondary,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.skyBlueSoft,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    elder.microCluster,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.skyBlue,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (elder.medicalHistory != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -524,6 +627,56 @@ class _ElderPriorityCard extends StatelessWidget {
                 color: AppColors.emeraldDark,
                 fontStyle: FontStyle.italic,
               ),
+            ),
+          ],
+          if (isAdminRt) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: Key('edit-elder-btn-${elder.id}'),
+                    onPressed: onEditProfile,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 15),
+                    label: const Text(
+                      'Edit Profil',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: Key('pair-elder-btn-${elder.id}'),
+                    onPressed: onManageDevice,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: hasPairedDevice
+                          ? AppColors.emeraldDark
+                          : AppColors.skyBlue,
+                      side: BorderSide(
+                        color: hasPairedDevice
+                            ? AppColors.emeraldBorder
+                            : AppColors.skyBlueBorder,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                    ),
+                    icon: const Icon(Icons.watch_outlined, size: 15),
+                    label: Text(
+                      hasPairedDevice ? 'Kelola Gelang' : 'Pairing Gelang',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
