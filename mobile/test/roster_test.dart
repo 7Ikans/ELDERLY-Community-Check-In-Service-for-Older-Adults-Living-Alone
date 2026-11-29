@@ -224,7 +224,7 @@ void main() {
       await tester.tap(find.byKey(const Key('role-button-ADMIN_RT')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Piket & Kunjungan'));
+      await tester.tap(find.text('Piket'));
       await tester.pumpAndSettle();
 
       expect(find.text('Klaster A — Gang Melati (No. 12–15)'), findsOneWidget);
@@ -294,7 +294,7 @@ void main() {
       await tester.tap(find.byKey(const Key('sheet-role-VOLUNTEER')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Piket & Kunjungan'));
+      await tester.tap(find.text('Piket'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('volunteer-unavailable-switch')));

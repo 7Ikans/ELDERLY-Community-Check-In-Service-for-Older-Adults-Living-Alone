@@ -37,7 +37,7 @@ class MainShellScreen extends ConsumerWidget {
       ),
       if (role.hasRosterTab)
         const _RbacTabItem(
-          label: 'Piket & Kunjungan',
+          label: 'Piket',
           icon: Icons.calendar_today_outlined,
           selectedIcon: Icons.calendar_today_rounded,
           page: RosterCheckinTab(),
