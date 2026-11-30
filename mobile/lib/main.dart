@@ -31,23 +31,23 @@ class ElderlyApp extends ConsumerWidget {
         if (child == null) return const SizedBox.shrink();
         return LayoutBuilder(
           builder: (context, constraints) {
-            // Pada browser desktop lebar, tampilkan bingkai mobile terpusat agar proporsional
+            // Pada browser desktop lebar, tampilkan bingkai mobile 420px terpusat agar proporsional seperti referensi mobile
             if (constraints.maxWidth > 520) {
               return ColoredBox(
                 color: AppColors.canvasBackdrop,
                 child: Center(
                   child: Container(
-                    constraints: const BoxConstraints(maxWidth: 460),
+                    constraints: const BoxConstraints(maxWidth: 420),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceBackground,
-                      border: Border.symmetric(
+                      border: const Border.symmetric(
                         vertical: BorderSide(color: AppColors.borderSubtle),
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 24,
-                          offset: const Offset(0, 6),
+                          color: AppColors.navyDark.withValues(alpha: 0.12),
+                          blurRadius: 36,
+                          offset: const Offset(0, 12),
                         ),
                       ],
                     ),

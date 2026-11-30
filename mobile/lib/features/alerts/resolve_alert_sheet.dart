@@ -52,26 +52,35 @@ class _ResolveAlertSheetBodyState
   bool _saving = false;
   String? _error;
 
-  static const _outcomes = <({String code, String label, String desc})>[
+  static const _outcomes = <({
+    String code,
+    String label,
+    String desc,
+    bool isMedical,
+  })>[
     (
       code: 'AMAN',
-      label: 'Aman (Lansia Baik)',
-      desc: 'Kondisi terpantau stabil setelah dicek langsung.',
+      label: 'Aman',
+      desc: 'Lansia selamat & kondisi terkendali.',
+      isMedical: false,
     ),
     (
       code: 'BUTUH_BANTUAN_MEDIS',
       label: 'Butuh Bantuan Medis',
-      desc: 'Disarankan rujukan tenaga medis / puskesmas / 112.',
+      desc: 'Rujuk Puskesmas / panggil ambulans 112.',
+      isMedical: true,
     ),
     (
       code: 'TIDAK_DI_RUMAH',
-      label: 'Tidak Di Rumah',
-      desc: 'Lansia sedang pergi / bersama keluarga.',
+      label: 'Tidak di Rumah',
+      desc: 'Sedang keluar bersama keluarga / tetangga.',
+      isMedical: false,
     ),
     (
       code: 'ALARM_PALSU',
       label: 'Alarm Palsu',
-      desc: 'Gelang terbentur atau dilepas tanpa kejadian jatuh.',
+      desc: 'Gelang terjatuh atau terbentur tanpa insiden.',
+      isMedical: false,
     ),
   ];
 
@@ -119,93 +128,133 @@ class _ResolveAlertSheetBodyState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Penutupan Kasus (Resolve)',
-              style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              'Tutup Kasus Darurat',
+              style: textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
-              '${widget.alert.elder.name} • ${widget.alert.title}',
+              '${widget.alert.elder.name} — ${widget.alert.title}',
               style: textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.slateMuted,
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              'Hasil Kunjungan (Wajib)',
-              style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
             for (final item in _outcomes) ...[
-              Card(
-                clipBehavior: Clip.antiAlias,
-                color: _selectedOutcome == item.code
-                    ? AppColors.emeraldSoft
-                    : AppColors.cardSurface,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: _selectedOutcome == item.code
-                        ? AppColors.emeraldPrimary
-                        : AppColors.borderSubtle,
-                  ),
-                ),
-                child: InkWell(
-                  key: Key('resolve-outcome-${item.code}'),
-                  onTap: _saving
-                      ? null
-                      : () => setState(() => _selectedOutcome = item.code),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
+              Builder(
+                builder: (context) {
+                  final selected = _selectedOutcome == item.code;
+                  final borderColor = selected
+                      ? (item.isMedical
+                          ? AppColors.statusMerah
+                          : AppColors.emeraldPrimary)
+                      : (item.isMedical
+                          ? AppColors.redBorder
+                          : AppColors.borderSubtle);
+                  final bgColor = selected
+                      ? (item.isMedical
+                          ? AppColors.redSoft
+                          : AppColors.emeraldSoft)
+                      : (item.isMedical
+                          ? const Color(0xFFFFF8F8)
+                          : AppColors.cardSurface);
+
+                  return Material(
+                    color: bgColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: borderColor,
+                        width: selected ? 1.5 : 1,
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _selectedOutcome == item.code
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_off,
-                          color: _selectedOutcome == item.code
-                              ? AppColors.emeraldPrimary
-                              : AppColors.textSecondary,
-                          size: 20,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: Key('resolve-outcome-${item.code}'),
+                      onTap: _saving
+                          ? null
+                          : () =>
+                              setState(() => _selectedOutcome = item.code),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.label,
-                                style: textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: selected
+                                    ? (item.isMedical
+                                        ? AppColors.statusMerah
+                                        : AppColors.emeraldPrimary)
+                                    : Colors.transparent,
+                                border: Border.all(
+                                  color: selected
+                                      ? Colors.transparent
+                                      : (item.isMedical
+                                          ? AppColors.statusMerah
+                                          : AppColors.borderStrong),
+                                  width: 1.8,
                                 ),
                               ),
-                              Text(
-                                item.desc,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12,
-                                ),
+                              child: selected
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      size: 15,
+                                      color: Colors.white,
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.label,
+                                    style: textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    item.desc,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: item.isMedical
+                                          ? AppColors.redText
+                                          : selected
+                                              ? AppColors.emeraldDark
+                                              : AppColors.slateMuted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
               const SizedBox(height: 8),
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             TextField(
               key: const Key('resolve-notes-field'),
               controller: _notesCtrl,
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Catatan Singkat Hasil Pengecekan',
-                hintText: 'Contoh: Lansia dalam keadaan baik di ruang tamu.',
+                hintText: 'Contoh: Terpeleset ringan, sudah duduk tenang.',
               ),
             ),
             if (_error != null) ...[
@@ -222,7 +271,10 @@ class _ResolveAlertSheetBodyState
             FilledButton.icon(
               key: const Key('confirm-resolve-alert-button'),
               onPressed: _saving ? null : _submit,
-              style: FilledButton.styleFrom(backgroundColor: AppColors.navyDark),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.navyDark,
+                minimumSize: const Size(double.infinity, 52),
+              ),
               icon: _saving
                   ? const SizedBox(
                       width: 18,
@@ -232,9 +284,9 @@ class _ResolveAlertSheetBodyState
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.check_circle_outline),
+                  : const Icon(Icons.check_rounded, size: 18),
               label: Text(
-                _saving ? 'Menyimpan...' : 'Tutup Kasus (Selesai)',
+                _saving ? 'Menyimpan...' : 'Simpan & Tutup Kasus',
               ),
             ),
           ],

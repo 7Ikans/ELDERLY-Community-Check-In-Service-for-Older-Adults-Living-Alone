@@ -39,42 +39,126 @@ Future<void> showRoleSwitcherSheet(BuildContext context, WidgetRef ref) {
               ),
               const SizedBox(height: 16),
               for (final role in UserRole.values) ...[
-                ListTile(
-                  key: Key('sheet-role-${role.apiValue}'),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: currentRole == role
-                          ? AppColors.emeraldPrimary
-                          : AppColors.borderSubtle,
-                      width: currentRole == role ? 1.5 : 1,
-                    ),
-                  ),
-                  tileColor: currentRole == role
-                      ? AppColors.emeraldSoft
-                      : AppColors.cardSurface,
-                  leading: Icon(
-                    role == UserRole.adminRt
-                        ? Icons.account_balance_outlined
+                Builder(
+                  builder: (context) {
+                    final isSelected = currentRole == role;
+                    final accent = role == UserRole.adminRt
+                        ? AppColors.navyDark
                         : role == UserRole.volunteer
-                            ? Icons.volunteer_activism_outlined
-                            : Icons.family_restroom_outlined,
-                    color: AppColors.emeraldPrimary,
-                  ),
-                  title: Text(
-                    role.label,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text('${role.defaultDisplayName} (${role.apiValue})'),
-                  trailing: currentRole == role
-                      ? const Icon(
-                          Icons.check_circle,
-                          color: AppColors.emeraldPrimary,
-                        )
-                      : null,
-                  onTap: () {
-                    ref.read(demoRoleProvider.notifier).selectRole(role);
-                    Navigator.of(sheetContext).pop();
+                            ? AppColors.emeraldPrimary
+                            : AppColors.skyBlue;
+                    final softBg = role == UserRole.adminRt
+                        ? const Color(0xFFE8EDF5)
+                        : role == UserRole.volunteer
+                            ? AppColors.emeraldSoft
+                            : AppColors.infoSoft;
+
+                    return Material(
+                      color: isSelected
+                          ? AppColors.emeraldSoft
+                          : AppColors.cardSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: isSelected
+                              ? AppColors.emeraldPrimary
+                              : AppColors.borderSubtle,
+                          width: isSelected ? 1.5 : 1,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: Key('sheet-role-${role.apiValue}'),
+                        onTap: () {
+                          ref.read(demoRoleProvider.notifier).selectRole(role);
+                          Navigator.of(sheetContext).pop();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: softBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  role == UserRole.adminRt
+                                      ? Icons.shield_outlined
+                                      : role == UserRole.volunteer
+                                          ? Icons.volunteer_activism_outlined
+                                          : Icons.favorite_outline_rounded,
+                                  color: accent,
+                                  size: 21,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(
+                                          role.label,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 14.5,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: softBg,
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            role.apiValue,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: accent,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      role.defaultDisplayName,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppColors.slateMuted,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (isSelected)
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: AppColors.emeraldPrimary,
+                                  size: 20,
+                                )
+                              else
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppColors.slate400,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
                   },
                 ),
                 const SizedBox(height: 8),

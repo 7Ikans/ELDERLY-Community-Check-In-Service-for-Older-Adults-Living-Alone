@@ -1,22 +1,27 @@
 import 'dart:convert';
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../../core/network/api_client.dart';
+import '../../core/providers/demo_role_provider.dart';
 import '../../core/theme/theme.dart';
 import '../alerts/alerts_provider.dart';
 import '../roster/roster_provider.dart';
 import 'live_camera_page.dart';
+import 'no_photo_report_page.dart';
 
 class CheckInFormPage extends ConsumerStatefulWidget {
   const CheckInFormPage({
     super.key,
     required this.elderId,
     required this.elderName,
+    this.houseLabel,
   });
 
   final String elderId;
   final String elderName;
+  final String? houseLabel;
 
   @override
   ConsumerState<CheckInFormPage> createState() => _CheckInFormPageState();
@@ -26,6 +31,7 @@ class _CheckInFormPageState extends ConsumerState<CheckInFormPage> {
   String _status = 'AMAN';
   bool _conscious = true;
   bool _foodMedicine = true;
+  bool _noNewComplaint = true;
   final TextEditingController _complaintsController = TextEditingController();
   bool _submitting = false;
 
@@ -35,14 +41,39 @@ class _CheckInFormPageState extends ConsumerState<CheckInFormPage> {
     super.dispose();
   }
 
-  Future<void> _submitCheckIn({String? imagePath, String? noPhotoReason}) async {
+  int get _checkedPoints {
+    var count = 0;
+    if (_conscious) count++;
+    if (_foodMedicine) count++;
+    if (_noNewComplaint) count++;
+    return count;
+  }
+
+  String get _statusLabel {
+    if (_status == 'DARURAT') return 'Merah';
+    if (_status == 'BUTUH_PERHATIAN') return 'Kuning';
+    return 'Hijau';
+  }
+
+  Future<void> _submitCheckIn({
+    XFile? capturedPhoto,
+    String? noPhotoReason,
+    String? extraNotes,
+  }) async {
     setState(() => _submitting = true);
+    final combinedComplaints = [
+      if (_complaintsController.text.trim().isNotEmpty)
+        _complaintsController.text.trim(),
+      if (extraNotes != null && extraNotes.trim().isNotEmpty)
+        extraNotes.trim(),
+    ].join(' — ');
+
     try {
       final apiClient = ref.read(apiClientProvider);
       int statusCode;
       String? errorMessage;
 
-      if (imagePath != null && imagePath.isNotEmpty) {
+      if (capturedPhoto != null) {
         final uri = Uri.parse(
           '${apiClient.baseUrl}/elders/${widget.elderId}/check-in',
         );
@@ -53,15 +84,30 @@ class _CheckInFormPageState extends ConsumerState<CheckInFormPage> {
         request.fields['status'] = _status;
         request.fields['conscious'] = _conscious.toString();
         request.fields['foodMedicine'] = _foodMedicine.toString();
-        if (_complaintsController.text.trim().isNotEmpty) {
-          request.fields['complaints'] = _complaintsController.text.trim();
+        if (combinedComplaints.isNotEmpty) {
+          request.fields['complaints'] = combinedComplaints;
         }
+        final bytes = await capturedPhoto.readAsBytes();
+        final filename = capturedPhoto.name.isNotEmpty
+            ? capturedPhoto.name
+            : 'checkin_${DateTime.now().millisecondsSinceEpoch}.jpg';
         request.files.add(
-          await http.MultipartFile.fromPath('photo', imagePath),
+          http.MultipartFile.fromBytes(
+            'photo',
+            bytes,
+            filename: filename,
+          ),
         );
         final streamed =
-            await request.send().timeout(const Duration(seconds: 10));
+            await request.send().timeout(const Duration(seconds: 12));
         statusCode = streamed.statusCode;
+        if (statusCode != 201 && statusCode != 200) {
+          final respBody = await streamed.stream.bytesToString();
+          try {
+            final decoded = jsonDecode(respBody) as Map<String, dynamic>;
+            errorMessage = decoded['message'] as String?;
+          } catch (_) {}
+        }
       } else {
         final response = await apiClient
             .post(
@@ -70,8 +116,8 @@ class _CheckInFormPageState extends ConsumerState<CheckInFormPage> {
                 'status': _status,
                 'conscious': _conscious,
                 'foodMedicine': _foodMedicine,
-                if (_complaintsController.text.trim().isNotEmpty)
-                  'complaints': _complaintsController.text.trim(),
+                if (combinedComplaints.isNotEmpty)
+                  'complaints': combinedComplaints,
                 'noPhotoReason': noPhotoReason,
               },
             )
@@ -122,158 +168,471 @@ class _CheckInFormPageState extends ConsumerState<CheckInFormPage> {
     final result = await Navigator.push<Object?>(
       context,
       MaterialPageRoute(
-        builder: (_) => LiveCameraPage(elderName: widget.elderName),
+        builder: (_) => LiveCameraPage(
+          elderName: widget.elderName,
+          houseLabel: widget.houseLabel,
+          checkedPoints: _checkedPoints,
+          statusLabel: _statusLabel,
+        ),
       ),
     );
     if (!mounted || result == null) return;
 
-    if (result is String) {
-      await _submitCheckIn(imagePath: result);
+    if (result is XFile) {
+      await _submitCheckIn(capturedPhoto: result);
     } else if (result is Map) {
       final reason = result['no_photo_reason'] as String?;
+      final notes = result['notes'] as String?;
       if (reason != null && reason.isNotEmpty) {
-        await _submitCheckIn(noPhotoReason: reason);
+        await _submitCheckIn(noPhotoReason: reason, extraNotes: notes);
       }
     }
   }
 
   Future<void> _openNoPhotoReasonPicker() async {
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Kirim Tanpa Foto'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Pilih alasan singkat demi menjaga privasi & kenyamanan lansia:',
-              style: TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 10),
-            ListTile(
-              key: const Key('reason-resting-option'),
-              leading: const Icon(Icons.bedtime_outlined),
-              title: const Text('Lansia sedang beristirahat'),
-              onTap: () =>
-                  Navigator.pop(dialogContext, 'Lansia sedang beristirahat'),
-            ),
-            ListTile(
-              key: const Key('reason-uncomfortable-option'),
-              leading: const Icon(Icons.privacy_tip_outlined),
-              title: const Text('Tidak nyaman difoto'),
-              onTap: () =>
-                  Navigator.pop(dialogContext, 'Tidak nyaman difoto'),
-            ),
-          ],
+    final result = await Navigator.push<Map<String, String>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NoPhotoReportPage(
+          elderName: widget.elderName,
+          initialNotes: _complaintsController.text.trim(),
         ),
       ),
     );
 
-    if (reason != null && mounted) {
-      await _submitCheckIn(noPhotoReason: reason);
+    if (result != null && mounted) {
+      final reason = result['reason'];
+      final notes = result['notes'];
+      if (reason != null && reason.isNotEmpty) {
+        await _submitCheckIn(noPhotoReason: reason, extraNotes: notes);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final volunteerName =
+        ref.watch(demoRoleProvider)?.displayName ?? 'Relawan Piket';
+    final badgeLabel = widget.houseLabel ?? 'Rumah';
 
     return Scaffold(
-      appBar: AppBar(title: Text('Check-in: ${widget.elderName}')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.emeraldSoft,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.emeraldBorder),
-            ),
-            child: Text(
-              'Dokumentasi kunjungan hanya memakai kamera langsung (tanpa akses galeri) atau laporan tanpa foto demi martabat lansia.',
-              style: textTheme.bodySmall?.copyWith(
-                color: AppColors.emeraldDark,
-                fontWeight: FontWeight.w600,
+      backgroundColor: AppColors.surfaceBackground,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Header ala Group-4.png
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              child: Row(
+                children: [
+                  InkWell(
+                    onTap: _submitting ? null : () => Navigator.pop(context),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.cardSurface,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.borderSubtle),
+                      ),
+                      child: const Icon(
+                        Icons.chevron_left_rounded,
+                        color: AppColors.navyDark,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Check-In Harian',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardSurface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.borderSubtle),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 12,
+                          color: AppColors.slateMuted,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'DATA MINIM',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.slateMuted,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: const Text(
-                    'Sadar & Responsif',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.emeraldSoft,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.emeraldBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.emeraldPrimary,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Center(
+                            child: Text(
+                              badgeLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.elderName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Kunjungan oleh $volunteerName',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.emeraldDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  value: _conscious,
-                  onChanged: _submitting
-                      ? null
-                      : (v) => setState(() => _conscious = v),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text(
-                    'Makanan / Obat Teratur',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'OBSERVASI CEPAT (3 POIN WAJIB)',
+                    style: TextStyle(
+                      color: AppColors.slateMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                    ),
                   ),
-                  value: _foodMedicine,
-                  onChanged: _submitting
-                      ? null
-                      : (v) => setState(() => _foodMedicine = v),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            key: const Key('checkin-status-dropdown'),
-            initialValue: _status,
-            decoration: const InputDecoration(labelText: 'Status Kondisi'),
-            items: const [
-              DropdownMenuItem(value: 'AMAN', child: Text('AMAN')),
-              DropdownMenuItem(
-                value: 'BUTUH_PERHATIAN',
-                child: Text('BUTUH PERHATIAN'),
+                  const SizedBox(height: 10),
+                  _ObservationTile(
+                    title: 'Lansia Sadar & Responsif',
+                    subtitle: 'Menyapa & mengobrol dengan baik',
+                    checked: _conscious,
+                    onTap: _submitting
+                        ? null
+                        : () => setState(() => _conscious = !_conscious),
+                  ),
+                  const SizedBox(height: 8),
+                  _ObservationTile(
+                    title: 'Makanan, Air & Obat Cukup',
+                    subtitle: 'Air minum & sarapan sudah tersedia',
+                    checked: _foodMedicine,
+                    onTap: _submitting
+                        ? null
+                        : () => setState(() => _foodMedicine = !_foodMedicine),
+                  ),
+                  const SizedBox(height: 8),
+                  _ObservationTile(
+                    title: 'Tanpa Keluhan Fisik Baru',
+                    subtitle: 'Gelang terpasang nyaman di pergelangan',
+                    checked: _noNewComplaint,
+                    onTap: _submitting
+                        ? null
+                        : () => setState(
+                              () => _noNewComplaint = !_noNewComplaint,
+                            ),
+                  ),
+                  const SizedBox(height: 14),
+                  // 3-segment status pill ala Group-4.png
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardSurface,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: AppColors.borderSubtle),
+                    ),
+                    child: Row(
+                      children: [
+                        _StatusSegPill(
+                          label: '● Aman',
+                          selected: _status == 'AMAN',
+                          selectedBg: AppColors.emeraldPrimary,
+                          selectedFg: Colors.white,
+                          unselectedFg: AppColors.slateMuted,
+                          onTap: _submitting
+                              ? null
+                              : () => setState(() => _status = 'AMAN'),
+                        ),
+                        _StatusSegPill(
+                          label: 'Perhatian',
+                          selected: _status == 'BUTUH_PERHATIAN',
+                          selectedBg: AppColors.statusKuning,
+                          selectedFg: Colors.white,
+                          unselectedFg: AppColors.slateMuted,
+                          onTap: _submitting
+                              ? null
+                              : () =>
+                                  setState(() => _status = 'BUTUH_PERHATIAN'),
+                        ),
+                        _StatusSegPill(
+                          label: 'Darurat',
+                          selected: _status == 'DARURAT',
+                          selectedBg: AppColors.statusMerah,
+                          selectedFg: Colors.white,
+                          unselectedFg: AppColors.redText,
+                          onTap: _submitting
+                              ? null
+                              : () => setState(() => _status = 'DARURAT'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('checkin-complaints-field'),
+                    controller: _complaintsController,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Keluhan / Catatan Singkat (Opsional)',
+                      hintText: 'Contoh: Sudah sarapan dan tampak ceria.',
+                    ),
+                  ),
+                ],
               ),
-              DropdownMenuItem(value: 'DARURAT', child: Text('DARURAT')),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              decoration: BoxDecoration(
+                color: AppColors.cardSurface,
+                border: const Border(
+                  top: BorderSide(color: AppColors.borderSubtle),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.navyDark.withValues(alpha: 0.05),
+                    blurRadius: 14,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: const Key('open-live-camera-button'),
+                      onPressed: _submitting ? null : _openLiveCamera,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.emeraldPrimary,
+                        minimumSize: const Size(double.infinity, 50),
+                      ),
+                      icon: const Icon(Icons.camera_alt_outlined, size: 19),
+                      label: Text(
+                        _submitting
+                            ? 'Mengirim...'
+                            : 'Lanjut Ambil Foto Bukti →',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      key: const Key('submit-without-photo-button'),
+                      onPressed: _submitting ? null : _openNoPhotoReasonPicker,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 44),
+                      ),
+                      icon: const Icon(
+                        Icons.no_photography_outlined,
+                        size: 17,
+                      ),
+                      label: const Text('Kirim Tanpa Foto (Dengan Alasan)'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ObservationTile extends StatelessWidget {
+  const _ObservationTile({
+    required this.title,
+    required this.subtitle,
+    required this.checked,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool checked;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.cardSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: checked ? AppColors.emeraldBorder : AppColors.borderSubtle,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: checked
+                      ? AppColors.emeraldPrimary
+                      : AppColors.surfaceBackground,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: checked
+                        ? AppColors.emeraldPrimary
+                        : AppColors.borderStrong,
+                  ),
+                ),
+                child: checked
+                    ? const Icon(
+                        Icons.check_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.slateMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
-            onChanged: _submitting
-                ? null
-                : (v) {
-                    if (v != null) setState(() => _status = v);
-                  },
           ),
-          const SizedBox(height: 14),
-          TextField(
-            key: const Key('checkin-complaints-field'),
-            controller: _complaintsController,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Keluhan / Catatan Singkat',
-              hintText: 'Contoh: Sudah sarapan dan tampak ceria.',
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusSegPill extends StatelessWidget {
+  const _StatusSegPill({
+    required this.label,
+    required this.selected,
+    required this.selectedBg,
+    required this.selectedFg,
+    required this.unselectedFg,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color selectedBg;
+  final Color selectedFg;
+  final Color unselectedFg;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? selectedBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: selected ? selectedFg : unselectedFg,
+              ),
             ),
           ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            key: const Key('open-live-camera-button'),
-            onPressed: _submitting ? null : _openLiveCamera,
-            style: FilledButton.styleFrom(backgroundColor: AppColors.navyDark),
-            icon: const Icon(Icons.camera_alt_outlined),
-            label: Text(
-              _submitting ? 'Mengirim...' : 'Ambil Foto Kamera Langsung',
-            ),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            key: const Key('submit-without-photo-button'),
-            onPressed: _submitting ? null : _openNoPhotoReasonPicker,
-            icon: const Icon(Icons.no_photography_outlined),
-            label: const Text('Kirim Tanpa Foto (Dengan Alasan)'),
-          ),
-        ],
+        ),
       ),
     );
   }
