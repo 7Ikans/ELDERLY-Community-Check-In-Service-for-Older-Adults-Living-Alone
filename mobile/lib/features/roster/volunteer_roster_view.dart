@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/theme.dart';
+import '../checkin/checkin_form_page.dart';
 import 'roster_models.dart';
 import 'roster_provider.dart';
 
@@ -357,51 +358,82 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
               const SizedBox(height: 8),
               for (final elder in clusterElders) ...[
                 Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: elder.currentStatusColor == 'MERAH'
-                          ? AppColors.redSoft
-                          : elder.currentStatusColor == 'KUNING'
-                              ? AppColors.amberSoft
-                              : AppColors.emeraldSoft,
-                      child: Icon(
-                        Icons.home_outlined,
-                        color: elder.currentStatusColor == 'MERAH'
-                            ? AppColors.statusMerah
-                            : elder.currentStatusColor == 'KUNING'
-                                ? AppColors.statusKuning
-                                : AppColors.emeraldPrimary,
-                      ),
-                    ),
-                    title: Text(
-                      '${elder.name} (${elder.age} th)',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    subtitle: Text(
-                      '${elder.address} • ${elder.microCluster}\n'
-                      'Catatan medis detail disembunyikan (Data Minimization)',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                    isThreeLine: true,
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.skyBlueSoft,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'No. ${elder.houseNumber}',
-                        style: textTheme.labelSmall?.copyWith(
-                          color: AppColors.skyBlue,
-                          fontWeight: FontWeight.w800,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: elder.currentStatusColor == 'MERAH'
+                                ? AppColors.redSoft
+                                : elder.currentStatusColor == 'KUNING'
+                                    ? AppColors.amberSoft
+                                    : AppColors.emeraldSoft,
+                            child: Icon(
+                              Icons.home_outlined,
+                              color: elder.currentStatusColor == 'MERAH'
+                                  ? AppColors.statusMerah
+                                  : elder.currentStatusColor == 'KUNING'
+                                      ? AppColors.statusKuning
+                                      : AppColors.emeraldPrimary,
+                            ),
+                          ),
+                          title: Text(
+                            '${elder.name} (${elder.age} th)',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Text(
+                            '${elder.address} • ${elder.microCluster}\n'
+                            'Catatan medis detail disembunyikan (Data Minimization)',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                          isThreeLine: true,
+                          trailing: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.skyBlueSoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'No. ${elder.houseNumber}',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: AppColors.skyBlue,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              key: Key('checkin-elder-btn-${elder.id}'),
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<bool>(
+                                    builder: (_) => CheckInFormPage(
+                                      elderId: elder.id,
+                                      elderName: elder.name,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.camera_alt_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Check-In Kunjungan'),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

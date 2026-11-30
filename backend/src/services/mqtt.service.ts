@@ -1,17 +1,31 @@
 import mqtt from 'mqtt';
-import { TelemetryProcessor } from './telemetry.service';
+import { TelemetryPayload, TelemetryProcessor } from './telemetry.service';
 
-const client = mqtt.connect(process.env.MQTT_URL!, {
-  protocol: 'mqtts', // Menggunakan TLS
-  port: 8883
-});
+export function startMqttClient() {
+  const brokerUrl = process.env.MQTT_URL ?? process.env.MQTT_BROKER_URL;
+  if (!brokerUrl) {
+    console.warn('[MQTT] MQTT_URL / MQTT_BROKER_URL belum dikonfigurasi.');
+    return null;
+  }
 
-client.on('connect', () => {
-  console.log('[MQTT] Terhubung ke Broker');
-  client.subscribe('lansia/+/telemetry');
-});
+  const client = mqtt.connect(brokerUrl, {
+    protocol: brokerUrl.startsWith('mqtts://') ? 'mqtts' : undefined,
+    port: brokerUrl.startsWith('mqtts://') ? 8883 : undefined,
+  });
 
-client.on('message', (topic, message) => {
-  const data = JSON.parse(message.toString());
-  TelemetryProcessor.process(data);
-});
+  client.on('connect', () => {
+    console.log('[MQTT] Terhubung ke Broker');
+    client.subscribe('lansia/+/telemetry');
+  });
+
+  client.on('message', (_topic, message) => {
+    try {
+      const data = JSON.parse(message.toString()) as TelemetryPayload;
+      void TelemetryProcessor.process(data);
+    } catch (error) {
+      console.error('[MQTT] Payload tidak valid:', error);
+    }
+  });
+
+  return client;
+}
