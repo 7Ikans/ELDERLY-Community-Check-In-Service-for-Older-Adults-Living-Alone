@@ -9,6 +9,7 @@ import '../checkin/checkin_form_page.dart';
 import '../elders/device_pairing_screen.dart';
 import '../elders/elder_edit_sheet.dart';
 import '../elders/elder_registration_wizard.dart';
+import '../elders/vital_provider.dart';
 
 class HomeTab extends ConsumerWidget {
   const HomeTab({super.key});
@@ -16,7 +17,11 @@ class HomeTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(demoRoleProvider);
-    final eldersAsync = ref.watch(eldersFutureProvider);
+    final rawEldersAsync = ref.watch(eldersFutureProvider);
+    final liveMap = ref.watch(liveTelemetryProvider);
+    final eldersAsync = rawEldersAsync.whenData(
+      (list) => list.map((e) => e.mergeWithLive(liveMap[e.id])).toList(),
+    );
     final textTheme = Theme.of(context).textTheme;
 
     if (session == null) {
@@ -1127,7 +1132,7 @@ class _VolunteerVisitCard extends StatelessWidget {
   }
 }
 
-class _FamilyHomeBody extends StatelessWidget {
+class _FamilyHomeBody extends ConsumerWidget {
   const _FamilyHomeBody({
     required this.elders,
     required this.onOpenAlerts,
@@ -1136,8 +1141,31 @@ class _FamilyHomeBody extends StatelessWidget {
   final List<ElderSummary> elders;
   final VoidCallback onOpenAlerts;
 
+  String _formatClock(DateTime dt) {
+    final local = dt.toLocal();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    final ss = local.second.toString().padLeft(2, '0');
+    return '$hh:$mm:$ss';
+  }
+
+  String _signalQualityLabel(int? sq) {
+    switch (sq) {
+      case 3:
+        return 'Sinyal Baik (3/3)';
+      case 2:
+        return 'Sinyal Cukup (2/3)';
+      case 1:
+        return 'Sinyal Lemah (1/3)';
+      case 0:
+        return 'Tanpa Kontak Kulit';
+      default:
+        return 'Menunggu Sinyal';
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     if (elders.isEmpty) {
       return const Card(
@@ -1149,6 +1177,9 @@ class _FamilyHomeBody extends StatelessWidget {
     }
 
     final elder = elders.first;
+    final vitalLogsAsync = ref.watch(vitalLogsProvider(elder.id));
+    final vitalLogs = vitalLogsAsync.valueOrNull ?? const <dynamic>[];
+
     final isRed = elder.currentStatusColor == 'MERAH';
     final isYellow = elder.currentStatusColor == 'KUNING';
     final bpm = elder.latestBpm ?? 76;
@@ -1157,6 +1188,40 @@ class _FamilyHomeBody extends StatelessWidget {
     final hasDevice = elder.deviceIsPaired && elder.deviceId != null;
     final isOnline =
         elder.deviceStatus == 'ONLINE' || elder.deviceOnline == true;
+    final isCharging = elder.deviceCharging == true;
+    final isWorn = elder.deviceWorn ?? true;
+
+    final bpmStatus = isCharging
+        ? 'Mengisi daya'
+        : !isWorn
+            ? 'Gelang dilepas'
+            : bpm == 0
+                ? 'Mengukur...'
+                : bpm > 100
+                    ? 'Di atas acuan'
+                    : bpm < 60
+                        ? 'Di bawah acuan'
+                        : 'Dalam acuan';
+
+    final spo2Status = isCharging
+        ? 'Mengisi daya'
+        : !isWorn
+            ? 'Gelang dilepas'
+            : spo2 == 0
+                ? 'Mengukur...'
+                : spo2 < 95
+                    ? 'Di bawah acuan'
+                    : 'Dalam acuan';
+
+    final tempStatus = isCharging
+        ? 'Mengisi daya'
+        : !isWorn
+            ? 'Suhu sekitar'
+            : temp > 35.0
+                ? 'Di atas acuan'
+                : temp < 32.0
+                    ? 'Di bawah acuan'
+                    : 'Pergelangan';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1286,7 +1351,7 @@ class _FamilyHomeBody extends StatelessWidget {
                     ),
                     if (hasDevice)
                       Text(
-                        'Baterai ${elder.deviceBattery ?? 85}%',
+                        '${isCharging ? "⚡ " : ""}Baterai ${elder.deviceBattery ?? 85}%',
                         style: const TextStyle(
                           color: Color(0xFF6EE7B7),
                           fontSize: 11.5,
@@ -1296,6 +1361,38 @@ class _FamilyHomeBody extends StatelessWidget {
                   ],
                 ),
               ),
+              if (hasDevice) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      isCharging
+                          ? '⚡ Sedang diisi daya'
+                          : isWorn
+                              ? '✓ Dipakai • ${_signalQualityLabel(elder.latestSignalQuality)}'
+                              : '⚠ Gelang dilepas',
+                      style: TextStyle(
+                        color: isCharging || isWorn
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFFFDE68A),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (elder.latestRecordedAt != null)
+                      Text(
+                        '• Update ${_formatClock(elder.latestRecordedAt!)}',
+                        style: const TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -1351,7 +1448,7 @@ class _FamilyHomeBody extends StatelessWidget {
                 label: 'Denyut',
                 value: '$bpm',
                 unit: 'bpm',
-                status: 'Dalam acuan',
+                status: bpmStatus,
               ),
             ),
             const SizedBox(width: 8),
@@ -1362,7 +1459,7 @@ class _FamilyHomeBody extends StatelessWidget {
                 label: 'SpO₂',
                 value: '$spo2',
                 unit: '%',
-                status: 'Dalam acuan',
+                status: spo2Status,
               ),
             ),
             const SizedBox(width: 8),
@@ -1373,7 +1470,7 @@ class _FamilyHomeBody extends StatelessWidget {
                 label: 'Suhu',
                 value: temp.toStringAsFixed(1),
                 unit: '°C',
-                status: 'Pergelangan',
+                status: tempStatus,
               ),
             ),
           ],
@@ -1429,7 +1526,10 @@ class _FamilyHomeBody extends StatelessWidget {
                 const SizedBox(height: 14),
                 SizedBox(
                   height: 130,
-                  child: _HeartRateTrendChart(latestBpm: bpm),
+                  child: _HeartRateTrendChart(
+                    latestBpm: bpm,
+                    vitalLogs: vitalLogs,
+                  ),
                 ),
               ],
             ),
@@ -1605,27 +1705,76 @@ class _VitalMetricTile extends StatelessWidget {
 }
 
 class _HeartRateTrendChart extends StatelessWidget {
-  const _HeartRateTrendChart({required this.latestBpm});
+  const _HeartRateTrendChart({
+    required this.latestBpm,
+    this.vitalLogs = const [],
+  });
 
   final int latestBpm;
+  final List<dynamic> vitalLogs;
 
   @override
   Widget build(BuildContext context) {
-    final base = latestBpm.clamp(58, 118).toDouble();
-    final spots = <FlSpot>[
-      FlSpot(0, (base - 10).clamp(54, 110)),
-      FlSpot(1, (base - 8).clamp(54, 110)),
-      FlSpot(2, (base - 4).clamp(54, 110)),
-      FlSpot(3, (base + 1).clamp(54, 115)),
-      FlSpot(4, (base - 2).clamp(54, 115)),
-      FlSpot(5, (base + 2).clamp(54, 118)),
-      FlSpot(6, base),
-    ];
+    final validLogs = vitalLogs
+        .whereType<Map<String, dynamic>>()
+        .where((log) => ((log['bpm'] as num?)?.toInt() ?? 0) > 0)
+        .take(12)
+        .toList()
+        .reversed
+        .toList();
+
+    final List<FlSpot> spots;
+    final Map<int, String> bottomLabels = <int, String>{};
+
+    if (validLogs.length >= 2) {
+      spots = <FlSpot>[];
+      for (var i = 0; i < validLogs.length; i++) {
+        final log = validLogs[i];
+        final y = ((log['bpm'] as num).toDouble()).clamp(40.0, 160.0);
+        spots.add(FlSpot(i.toDouble(), y));
+
+        if (i == 0 || i == validLogs.length ~/ 2 || i == validLogs.length - 1) {
+          if (i == validLogs.length - 1) {
+            bottomLabels[i] = 'Kini';
+          } else {
+            final parsed = DateTime.tryParse(log['recordedAt'] as String? ?? '');
+            if (parsed != null) {
+              final local = parsed.toLocal();
+              bottomLabels[i] =
+                  '${local.hour.toString().padLeft(2, '0')}.${local.minute.toString().padLeft(2, '0')}';
+            }
+          }
+        }
+      }
+    } else {
+      final base = latestBpm.clamp(58, 118).toDouble();
+      spots = <FlSpot>[
+        FlSpot(0, (base - 10).clamp(54, 110)),
+        FlSpot(1, (base - 8).clamp(54, 110)),
+        FlSpot(2, (base - 4).clamp(54, 110)),
+        FlSpot(3, (base + 1).clamp(54, 115)),
+        FlSpot(4, (base - 2).clamp(54, 115)),
+        FlSpot(5, (base + 2).clamp(54, 118)),
+        FlSpot(6, base),
+      ];
+      bottomLabels.addAll(const <int, String>{
+        0: '00.00',
+        2: '08.00',
+        4: '16.00',
+        6: 'Kini',
+      });
+    }
+
+    final lastX = spots.last.x;
+    final maxObservedY = spots.fold<double>(
+      120,
+      (prev, s) => s.y > prev ? s.y + 10 : prev,
+    );
 
     return LineChart(
       LineChartData(
-        minY: 50,
-        maxY: 120,
+        minY: 45,
+        maxY: maxObservedY.clamp(120, 170),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -1662,13 +1811,7 @@ class _HeartRateTrendChart extends StatelessWidget {
               reservedSize: 22,
               interval: 1,
               getTitlesWidget: (value, meta) {
-                const labels = <int, String>{
-                  0: '00.00',
-                  2: '08.00',
-                  4: '16.00',
-                  6: 'Kini',
-                };
-                final text = labels[value.toInt()];
+                final text = bottomLabels[value.toInt()];
                 if (text == null) return const SizedBox.shrink();
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -1694,7 +1837,7 @@ class _HeartRateTrendChart extends StatelessWidget {
             isStrokeCapRound: true,
             dotData: FlDotData(
               show: true,
-              checkToShowDot: (spot, _) => spot.x == 6,
+              checkToShowDot: (spot, _) => spot.x == lastX,
               getDotPainter: (_, _, _, _) => FlDotCirclePainter(
                 radius: 4,
                 color: Colors.white,

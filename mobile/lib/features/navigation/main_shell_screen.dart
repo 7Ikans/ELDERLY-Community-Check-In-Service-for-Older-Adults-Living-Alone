@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/demo_role.dart';
+import '../../core/network/websocket_service.dart';
 import '../../core/providers/demo_role_provider.dart';
 import '../../core/theme/theme.dart';
 import '../tabs/alerts_tab.dart';
@@ -70,6 +71,15 @@ class MainShellScreen extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
+    // Aktifkan koneksi WebSocket real-time untuk menerima telemetri & alarm dari Smartband
+    ref.watch(webSocketServiceProvider);
+    final wsStatus = ref.watch(wsConnectionStatusProvider);
+    final wsDotColor = wsStatus == WsConnectionStatus.connected
+        ? AppColors.emeraldPrimary
+        : wsStatus == WsConnectionStatus.connecting
+            ? AppColors.statusKuning
+            : AppColors.slate400;
+
     final tabs = _tabsForRole(session.role);
     final rawIndex = ref.watch(activeTabIndexProvider);
     final currentIndex = rawIndex.clamp(0, tabs.length - 1);
@@ -97,8 +107,8 @@ class MainShellScreen extends ConsumerWidget {
                 Container(
                   width: 7,
                   height: 7,
-                  decoration: const BoxDecoration(
-                    color: AppColors.emeraldPrimary,
+                  decoration: BoxDecoration(
+                    color: wsDotColor,
                     shape: BoxShape.circle,
                   ),
                 ),
