@@ -49,12 +49,25 @@ alertsRoutes.get('/', demoAuth, async (req, res) => {
       },
     });
 
-    res.json({ alerts });
-  } catch (error) {
-    console.error('Error fetching alerts:', error);
-    res.status(500).json({
-      error: 'INTERNAL_SERVER_ERROR',
-      message: 'Gagal mengambil daftar peringatan.',
+// POST /api/v1/alerts/:id/resolve — FR-ESC-02: Tutup kasus
+alertsRoutes.post('/:id/resolve', demoAuth, async (req, res) => {
+  const { outcome, notes } = req.body;
+  const alertId = req.params.id;
+
+  try {
+    const resolved = await prisma.alert.update({
+      where: { id: alertId },
+      data: {
+        state: 'RESOLVED',
+        visitOutcome: outcome, // Pastikan ada field ini di schema
+        notes,
+        resolvedAt: new Date(),
+        resolvedById: req.user!.id,
+      },
     });
+    res.json({ message: 'Kasus ditutup.', alert: resolved });
+  } catch (error) {
+    res.status(500).json({ error: 'Gagal menutup kasus.' });
   }
 });
+
