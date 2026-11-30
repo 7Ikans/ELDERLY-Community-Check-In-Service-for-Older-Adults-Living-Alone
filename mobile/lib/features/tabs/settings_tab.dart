@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/demo_role.dart';
 import '../../core/network/api_client.dart';
+import '../../core/network/websocket_service.dart';
 import '../../core/providers/demo_role_provider.dart';
 import '../../core/theme/theme.dart';
 
@@ -49,10 +50,75 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
     );
   }
 
+  Future<void> _showServerUrlDialog() async {
+    final currentUrl = ref.read(apiBaseUrlProvider);
+    final controller = TextEditingController(
+      text: currentUrl.replaceAll('/api/v1', ''),
+    );
+
+    final nextUrl = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Alamat Server Backend'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Gunakan IP LAN komputer (mis. http://192.168.1.10:3000) bila menjalankan aplikasi di HP fisik pada WiFi yang sama.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                hintText: 'http://192.168.1.10:3000',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              ref.read(apiBaseUrlProvider.notifier).reset();
+              Navigator.of(dialogContext).pop();
+            },
+            child: const Text('Reset Default'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (nextUrl != null && nextUrl.trim().isNotEmpty && mounted) {
+      ref.read(apiBaseUrlProvider.notifier).setServerUrl(nextUrl);
+      ref.invalidate(eldersFutureProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Server diperbarui: ${ref.read(apiBaseUrlProvider)}',
+          ),
+          backgroundColor: AppColors.emeraldDark,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(demoRoleProvider);
     final apiClient = ref.watch(apiClientProvider);
+    final apiBaseUrl = ref.watch(apiBaseUrlProvider);
+    final wsStatus = ref.watch(wsConnectionStatusProvider);
     final textTheme = Theme.of(context).textTheme;
 
     if (session == null) {
@@ -308,6 +374,75 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
             ),
           ),
         ],
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Koneksi Backend & Live Smartband',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: wsStatus == WsConnectionStatus.connected
+                            ? AppColors.emeraldSoft
+                            : wsStatus == WsConnectionStatus.connecting
+                                ? AppColors.amberSoft
+                                : AppColors.redSoft,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        wsStatus == WsConnectionStatus.connected
+                            ? '● Live WS Aktif'
+                            : wsStatus == WsConnectionStatus.connecting
+                                ? '● Menghubungkan...'
+                                : '○ WS Terputus',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: wsStatus == WsConnectionStatus.connected
+                              ? AppColors.emeraldDark
+                              : wsStatus == WsConnectionStatus.connecting
+                                  ? AppColors.amberText
+                                  : AppColors.redText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  apiBaseUrl,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.slateMuted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _showServerUrlDialog,
+                  icon: const Icon(Icons.dns_outlined, size: 16),
+                  label: const Text('Ubah Alamat Server (LAN / IP)'),
+                ),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 12),
         // Ringkasan Header Demo HTTP untuk pengujian RBAC tanpa login
         Card(

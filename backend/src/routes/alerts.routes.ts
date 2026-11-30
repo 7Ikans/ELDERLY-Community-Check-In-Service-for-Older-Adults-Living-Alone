@@ -4,6 +4,7 @@ import {
   Prisma,
   Role,
   VisitOutcome,
+  VitalStatusColor,
 } from '@prisma/client';
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
@@ -325,10 +326,29 @@ alertsRoutes.post('/:id/resolve', demoAuth, async (req, res) => {
       },
     });
 
+    const remainingActiveAlerts = await prisma.alert.count({
+      where: {
+        elderId: existing.elder.id,
+        state: { not: AlertState.RESOLVED },
+      },
+    });
+
+    if (
+      remainingActiveAlerts === 0 &&
+      (outcomeStr === VisitOutcome.AMAN ||
+        outcomeStr === VisitOutcome.ALARM_PALSU)
+    ) {
+      await prisma.elder.update({
+        where: { id: existing.elder.id },
+        data: { currentStatusColor: VitalStatusColor.HIJAU },
+      });
+    }
+
     broadcastEvent(
       {
         type: 'alert.resolved',
         alertId: resolved.id,
+        elderId: existing.elder.id,
         state: resolved.state,
         outcome: resolved.visitOutcome,
         notes: resolved.resolutionNotes,

@@ -5,15 +5,63 @@ import 'package:http/http.dart' as http;
 import '../models/demo_role.dart';
 import '../providers/demo_role_provider.dart';
 
-final apiBaseUrlProvider = Provider<String>((ref) {
+String _defaultApiBaseUrl() {
   const configured = String.fromEnvironment('API_BASE_URL');
   if (configured.isNotEmpty) {
-    return configured;
+    return configured.endsWith('/')
+        ? configured.substring(0, configured.length - 1)
+        : configured;
   }
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     return 'http://10.0.2.2:3000/api/v1';
   }
   return 'http://localhost:3000/api/v1';
+}
+
+String _normalizeApiBaseUrl(String raw) {
+  var trimmed = raw.trim();
+  if (trimmed.isEmpty) return _defaultApiBaseUrl();
+  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+    trimmed = 'http://$trimmed';
+  }
+  while (trimmed.endsWith('/')) {
+    trimmed = trimmed.substring(0, trimmed.length - 1);
+  }
+  if (!trimmed.endsWith('/api/v1')) {
+    trimmed = '$trimmed/api/v1';
+  }
+  return trimmed;
+}
+
+class ApiBaseUrlNotifier extends Notifier<String> {
+  @override
+  String build() => _defaultApiBaseUrl();
+
+  void setServerUrl(String input) {
+    state = _normalizeApiBaseUrl(input);
+  }
+
+  void reset() {
+    state = _defaultApiBaseUrl();
+  }
+}
+
+final apiBaseUrlProvider = NotifierProvider<ApiBaseUrlNotifier, String>(
+  ApiBaseUrlNotifier.new,
+);
+
+final wsBaseUrlProvider = Provider<String>((ref) {
+  final apiUrl = ref.watch(apiBaseUrlProvider);
+  final uri = Uri.tryParse(apiUrl);
+  if (uri == null || uri.host.isEmpty) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'ws://10.0.2.2:3000';
+    }
+    return 'ws://localhost:3000';
+  }
+  final wsScheme = uri.scheme == 'https' ? 'wss' : 'ws';
+  final portSegment = uri.hasPort ? ':${uri.port}' : '';
+  return '$wsScheme://${uri.host}$portSegment';
 });
 
 final httpClientProvider = Provider<http.Client>((ref) {
@@ -21,6 +69,77 @@ final httpClientProvider = Provider<http.Client>((ref) {
   ref.onDispose(client.close);
   return client;
 });
+
+class LiveTelemetrySnapshot {
+  const LiveTelemetrySnapshot({
+    required this.elderId,
+    required this.deviceId,
+    this.bpm,
+    this.spo2,
+    this.temp,
+    this.signalQuality,
+    this.battery,
+    this.charging,
+    this.worn,
+    this.isOnline,
+    this.statusColor,
+    this.recordedAt,
+  });
+
+  final String elderId;
+  final String deviceId;
+  final int? bpm;
+  final int? spo2;
+  final double? temp;
+  final int? signalQuality;
+  final int? battery;
+  final bool? charging;
+  final bool? worn;
+  final bool? isOnline;
+  final String? statusColor;
+  final DateTime? recordedAt;
+
+  LiveTelemetrySnapshot merge(LiveTelemetrySnapshot next) {
+    return LiveTelemetrySnapshot(
+      elderId: next.elderId,
+      deviceId: next.deviceId.isNotEmpty ? next.deviceId : deviceId,
+      bpm: next.bpm ?? bpm,
+      spo2: next.spo2 ?? spo2,
+      temp: next.temp ?? temp,
+      signalQuality: next.signalQuality ?? signalQuality,
+      battery: next.battery ?? battery,
+      charging: next.charging ?? charging,
+      worn: next.worn ?? worn,
+      isOnline: next.isOnline ?? isOnline,
+      statusColor: next.statusColor ?? statusColor,
+      recordedAt: next.recordedAt ?? recordedAt,
+    );
+  }
+}
+
+class LiveTelemetryNotifier
+    extends Notifier<Map<String, LiveTelemetrySnapshot>> {
+  @override
+  Map<String, LiveTelemetrySnapshot> build() => const {};
+
+  void upsert(LiveTelemetrySnapshot snapshot) {
+    final current = state[snapshot.elderId];
+    state = {
+      ...state,
+      snapshot.elderId:
+          current != null ? current.merge(snapshot) : snapshot,
+    };
+  }
+
+  void clear() {
+    state = const {};
+  }
+}
+
+final liveTelemetryProvider = NotifierProvider<LiveTelemetryNotifier,
+    Map<String, LiveTelemetrySnapshot>>(
+  LiveTelemetryNotifier.new,
+);
 
 class ElderSummary {
   const ElderSummary({
@@ -41,9 +160,13 @@ class ElderSummary {
     this.deviceIsPaired = false,
     this.deviceOnline,
     this.deviceBattery,
+    this.deviceCharging,
+    this.deviceWorn,
     this.latestBpm,
     this.latestSpo2,
     this.latestTemp,
+    this.latestSignalQuality,
+    this.latestRecordedAt,
   });
 
   factory ElderSummary.fromJson(Map<String, dynamic> json) {
@@ -74,9 +197,48 @@ class ElderSummary {
       deviceIsPaired: parsedPaired,
       deviceOnline: device?['isOnline'] as bool?,
       deviceBattery: (device?['battery'] as num?)?.toInt(),
+      deviceCharging: device?['charging'] as bool? ??
+          latestVital?['charging'] as bool?,
+      deviceWorn:
+          device?['worn'] as bool? ?? latestVital?['worn'] as bool?,
       latestBpm: (latestVital?['bpm'] as num?)?.toInt(),
       latestSpo2: (latestVital?['spo2'] as num?)?.toInt(),
       latestTemp: (latestVital?['temp'] as num?)?.toDouble(),
+      latestSignalQuality: (latestVital?['signalQuality'] as num?)?.toInt(),
+      latestRecordedAt: latestVital?['recordedAt'] != null
+          ? DateTime.tryParse(latestVital!['recordedAt'] as String)
+          : null,
+    );
+  }
+
+  ElderSummary mergeWithLive(LiveTelemetrySnapshot? live) {
+    if (live == null) return this;
+    final online = live.isOnline ?? deviceOnline;
+    return ElderSummary(
+      id: id,
+      name: name,
+      age: age,
+      address: address,
+      houseNumber: houseNumber,
+      microCluster: microCluster,
+      microClusterId: microClusterId,
+      currentStatusColor: live.statusColor ?? currentStatusColor,
+      monitoringMode: monitoringMode,
+      medicalHistory: medicalHistory,
+      notes: notes,
+      explicitConsent: explicitConsent,
+      deviceId: deviceId ?? (live.deviceId.isNotEmpty ? live.deviceId : null),
+      deviceStatus: online != null ? (online ? 'ONLINE' : 'OFFLINE') : deviceStatus,
+      deviceIsPaired: deviceIsPaired,
+      deviceOnline: online,
+      deviceBattery: live.battery ?? deviceBattery,
+      deviceCharging: live.charging ?? deviceCharging,
+      deviceWorn: live.worn ?? deviceWorn,
+      latestBpm: live.bpm ?? latestBpm,
+      latestSpo2: live.spo2 ?? latestSpo2,
+      latestTemp: live.temp ?? latestTemp,
+      latestSignalQuality: live.signalQuality ?? latestSignalQuality,
+      latestRecordedAt: live.recordedAt ?? latestRecordedAt,
     );
   }
 
@@ -97,9 +259,13 @@ class ElderSummary {
   final bool deviceIsPaired;
   final bool? deviceOnline;
   final int? deviceBattery;
+  final bool? deviceCharging;
+  final bool? deviceWorn;
   final int? latestBpm;
   final int? latestSpo2;
   final double? latestTemp;
+  final int? latestSignalQuality;
+  final DateTime? latestRecordedAt;
 }
 
 class ElderlyApiClient {
