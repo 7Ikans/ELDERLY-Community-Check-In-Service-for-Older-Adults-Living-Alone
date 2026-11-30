@@ -49,6 +49,27 @@ alertsRoutes.get('/', demoAuth, async (req, res) => {
       },
     });
 
+// POST /api/v1/alerts/:id/claim — FR-ESC-01: Klaim Kasus
+alertsRoutes.post('/:id/claim', demoAuth, async (req, res) => {
+  const alertId = req.params.id;
+  try {
+    const alert = await prisma.alert.update({
+      where: { id: alertId },
+      data: {
+        state: 'CLAIMED',
+        claimedById: req.user!.id,
+        claimedAt: new Date(),
+      },
+      include: { claimedBy: true }
+    });
+
+    // TODO: Emit via WebSocket ke channel keluarga/RT
+    res.json({ message: 'Kasus berhasil diklaim.', alert });
+  } catch (error) {
+    res.status(500).json({ error: 'Gagal mengklaim kasus.' });
+  }
+});
+
 // POST /api/v1/alerts/:id/resolve — FR-ESC-02: Tutup kasus
 alertsRoutes.post('/:id/resolve', demoAuth, async (req, res) => {
   const { outcome, notes } = req.body;

@@ -20,16 +20,16 @@ class WebSocketService {
 
   void _handleEvent(dynamic data) {
     final event = data['type'];
-    switch (event) {
-      case 'telemetry.update':
-        // Update provider vitalitas
-        break;
-      case 'alert.claimed':
-        // Update dispatch state ke CLAIMED
-        break;
-      case 'alert.resolved':
-        // Update dispatch state ke RESOLVED
-        break;
+    if (event == 'alert.created') {
+      // Navigasi ke Layar Alarm Full Screen secara otomatis
+      // Gunakan global navigator key
+      navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => FullScreenAlarmPage(
+        alertId: data['alertId'],
+        elderName: data['elderName'],
+        address: data['address'],
+        alertType: data['type'],
+      )));
     }
+    // ... logic lain
   }
 }

@@ -854,16 +854,26 @@ eldersRoutes.get(
       });
 
 
-// GET /api/v1/elders/:id/thresholds
-eldersRoutes.get('/:id/thresholds', demoAuth, async (req, res) => {
-  try {
-    const id = String(req.params.id);
-    const threshold = await prisma.threshold.findFirst({ where: { elderId: id } });
-    if (!threshold) return res.status(404).json({ error: 'NOT_FOUND' });
-    res.json({ threshold });
-  } catch (error) {
-    res.status(500).json({ error: 'INTERNAL_SERVER_ERROR' });
-  }
+// GET /api/v1/elders/:id/events — FR-LOG (Riwayat Kejadian)
+eldersRoutes.get('/:id/events', demoAuth, async (req, res) => {
+  const events = await prisma.alert.findMany({
+    where: { elderId: req.params.id },
+    orderBy: { createdAt: 'desc' }
+  });
+  res.json({ events });
+});
+
+// GET /api/v1/elders/:id/emergency-contacts
+eldersRoutes.get('/:id/emergency-contacts', demoAuth, async (req, res) => {
+  const contacts = await prisma.emergencyContact.findMany({ where: { elderId: req.params.id } });
+  res.json({ contacts });
+});
+
+// GET /api/v1/elders/:id/export?format=pdf|csv
+eldersRoutes.get('/:id/export', demoAuth, async (req, res) => {
+  const { format } = req.query;
+  // Implementasi sederhana untuk demo (placeholder)
+  res.json({ message: `Exporting to ${format}`, disclaimer: 'Data non-diagnostik.' });
 });
 
 // PUT /api/v1/elders/:id/thresholds — FR-THR: Hard Safety Guardrails
