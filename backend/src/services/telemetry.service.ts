@@ -31,7 +31,20 @@ export const TelemetryProcessor = {
   },
 
   async saveVitals(data: any, reliable: boolean) {
-    // Simpan ke DB (logika vitalLogs)
+    await prisma.vitalLog.create({
+      data: {
+        elderId: data.elderId,
+        deviceId: data.deviceId,
+        bpm: data.bpm,
+        spo2: data.spo2,
+        temp: data.temp,
+        signalQuality: data.signalQuality,
+        battery: data.battery,
+        charging: data.charging,
+        worn: data.worn,
+        statusColor: reliable ? 'HIJAU' : 'KUNING' // Simplified logic
+      }
+    });
   },
 
   async checkThresholds(data: any) {
