@@ -1,6 +1,8 @@
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
+import http from 'http';
+import { initWebSocketServer } from './lib/ws';
 import { alertsRoutes } from './routes/alerts.routes';
 import { checkinRoutes } from './routes/checkin.routes';
 import { demoRoutes } from './routes/demo.routes';
@@ -30,12 +32,16 @@ app.get('/api/v1/health', (_req, res) => {
 
 app.use('/api/v1/demo', demoRoutes);
 app.use('/api/v1/elders', eldersRoutes);
+app.use('/api/v1/elders', checkinRoutes);
 app.use('/api/v1/checkin', checkinRoutes);
 app.use('/api/v1/alerts', alertsRoutes);
 app.use('/api/v1/roster', rosterRoutes);
 
-app.listen(port, () => {
-  console.log(`Elderly backend berjalan di http://localhost:${port}`);
+const server = http.createServer(app);
+initWebSocketServer(server);
+
+server.listen(port, () => {
+  console.log(`Elderly backend & WebSocket berjalan di http://localhost:${port}`);
 });
 
 export default app;

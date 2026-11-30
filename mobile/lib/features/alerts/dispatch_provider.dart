@@ -1,13 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-enum DispatchState { SEARCHING, CLAIMED, RESOLVED }
+enum DispatchState { searching, claimed, resolved }
 
 class DispatchStateNotifier extends StateNotifier<DispatchState> {
-  DispatchStateNotifier() : super(DispatchState.SEARCHING);
+  DispatchStateNotifier() : super(DispatchState.searching);
 
   void updateState(DispatchState newState) => state = newState;
 }
 
-final dispatchProvider = StateNotifierProvider<DispatchStateNotifier, DispatchState>(
+final dispatchProvider =
+    StateNotifierProvider<DispatchStateNotifier, DispatchState>(
   (ref) => DispatchStateNotifier(),
 );

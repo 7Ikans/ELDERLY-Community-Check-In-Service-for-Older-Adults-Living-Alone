@@ -5,6 +5,8 @@ import 'core/theme/theme.dart';
 import 'features/navigation/main_shell_screen.dart';
 import 'features/role_switcher/role_switcher_screen.dart';
 
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
 void main() {
   runApp(
     const ProviderScope(
@@ -21,6 +23,7 @@ class ElderlyApp extends ConsumerWidget {
     final activeSession = ref.watch(demoRoleProvider);
 
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
       title: 'Elderly',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,

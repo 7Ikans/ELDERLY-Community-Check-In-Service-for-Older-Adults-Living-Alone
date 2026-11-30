@@ -853,28 +853,302 @@ eldersRoutes.get(
         },
       });
 
+      res.json({ checkIns });
+    } catch (error) {
+      console.error('Error fetching check-ins:', error);
+      res.status(500).json({
+        error: 'INTERNAL_SERVER_ERROR',
+        message: 'Gagal mengambil riwayat kunjungan.',
+      });
+    }
+  },
+);
+
+// GET /api/v1/elders/:id/vitals — FR-DSH-02 & FR-DSH-04
+eldersRoutes.get(
+  '/:id/vitals',
+  demoAuth,
+  requireRoles(Role.ADMIN_RT, Role.FAMILY),
+  async (req, res) => {
+    try {
+      const user = req.user!;
+      const id = String(req.params.id);
+
+      const elder = await prisma.elder.findUnique({
+        where: { id },
+        select: { id: true, rtId: true, familyUserId: true },
+      });
+
+      if (!elder) {
+        res.status(404).json({
+          error: 'NOT_FOUND',
+          message: 'Profil lansia tidak ditemukan.',
+        });
+        return;
+      }
+
+      if (
+        (user.role === Role.ADMIN_RT && elder.rtId !== user.rtId) ||
+        (user.role === Role.FAMILY && elder.familyUserId !== user.id)
+      ) {
+        res.status(403).json({
+          error: 'FORBIDDEN',
+          message: 'Anda tidak memiliki akses ke riwayat tanda vital lansia ini.',
+        });
+        return;
+      }
+
+      const fromParam =
+        typeof req.query.from === 'string' ? new Date(req.query.from) : null;
+      const toParam =
+        typeof req.query.to === 'string' ? new Date(req.query.to) : null;
+      const limitParam = Number(req.query.limit ?? 100);
+      const take =
+        Number.isFinite(limitParam) && limitParam > 0
+          ? Math.min(Math.round(limitParam), 500)
+          : 100;
+
+      const recordedAtFilter: Prisma.DateTimeFilter = {};
+      if (fromParam && !Number.isNaN(fromParam.getTime())) {
+        recordedAtFilter.gte = fromParam;
+      }
+      if (toParam && !Number.isNaN(toParam.getTime())) {
+        recordedAtFilter.lte = toParam;
+      }
+
+      const vitalLogs = await prisma.vitalLog.findMany({
+        where: {
+          elderId: id,
+          ...(Object.keys(recordedAtFilter).length > 0
+            ? { recordedAt: recordedAtFilter }
+            : {}),
+        },
+        orderBy: { recordedAt: 'desc' },
+        take,
+      });
+
+      res.json({ vitalLogs });
+    } catch (error) {
+      console.error('Error fetching vitals:', error);
+      res.status(500).json({
+        error: 'INTERNAL_SERVER_ERROR',
+        message: 'Gagal mengambil data tanda vital.',
+      });
+    }
+  },
+);
 
 // GET /api/v1/elders/:id/events — FR-LOG (Riwayat Kejadian)
 eldersRoutes.get('/:id/events', demoAuth, async (req, res) => {
-  const events = await prisma.alert.findMany({
-    where: { elderId: req.params.id },
-    orderBy: { createdAt: 'desc' }
-  });
-  res.json({ events });
+  try {
+    const user = req.user!;
+    const id = String(req.params.id);
+
+    const elder = await prisma.elder.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        rtId: true,
+        familyUserId: true,
+        microCluster: true,
+        primaryVolunteerId: true,
+      },
+    });
+
+    if (!elder) {
+      res.status(404).json({
+        error: 'NOT_FOUND',
+        message: 'Profil lansia tidak ditemukan.',
+      });
+      return;
+    }
+
+    const allowed =
+      (user.role === Role.ADMIN_RT && elder.rtId === user.rtId) ||
+      (user.role === Role.FAMILY && elder.familyUserId === user.id) ||
+      (user.role === Role.VOLUNTEER &&
+        elder.rtId === user.rtId &&
+        (elder.microCluster === user.microCluster ||
+          elder.primaryVolunteerId === user.id));
+
+    if (!allowed) {
+      res.status(403).json({
+        error: 'FORBIDDEN',
+        message: 'Anda tidak memiliki akses ke riwayat kejadian lansia ini.',
+      });
+      return;
+    }
+
+    const events = await prisma.alert.findMany({
+      where: { elderId: id },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json({ events });
+  } catch (error) {
+    console.error('Error fetching elder events:', error);
+    res.status(500).json({
+      error: 'INTERNAL_SERVER_ERROR',
+      message: 'Gagal mengambil riwayat kejadian.',
+    });
+  }
 });
 
 // GET /api/v1/elders/:id/emergency-contacts
-eldersRoutes.get('/:id/emergency-contacts', demoAuth, async (req, res) => {
-  const contacts = await prisma.emergencyContact.findMany({ where: { elderId: req.params.id } });
-  res.json({ contacts });
-});
+eldersRoutes.get(
+  '/:id/emergency-contacts',
+  demoAuth,
+  requireRoles(Role.ADMIN_RT, Role.FAMILY),
+  async (req, res) => {
+    try {
+      const user = req.user!;
+      const id = String(req.params.id);
+
+      const elder = await prisma.elder.findUnique({
+        where: { id },
+        select: { id: true, rtId: true, familyUserId: true },
+      });
+
+      if (!elder) {
+        res.status(404).json({
+          error: 'NOT_FOUND',
+          message: 'Profil lansia tidak ditemukan.',
+        });
+        return;
+      }
+
+      if (
+        (user.role === Role.ADMIN_RT && elder.rtId !== user.rtId) ||
+        (user.role === Role.FAMILY && elder.familyUserId !== user.id)
+      ) {
+        res.status(403).json({
+          error: 'FORBIDDEN',
+          message: 'Anda tidak memiliki akses ke kontak darurat lansia ini.',
+        });
+        return;
+      }
+
+      const contacts = await prisma.emergencyContact.findMany({
+        where: { elderId: id },
+        orderBy: { createdAt: 'asc' },
+      });
+      res.json({ contacts });
+    } catch (error) {
+      console.error('Error fetching emergency contacts:', error);
+      res.status(500).json({
+        error: 'INTERNAL_SERVER_ERROR',
+        message: 'Gagal mengambil kontak darurat.',
+      });
+    }
+  },
+);
 
 // GET /api/v1/elders/:id/export?format=pdf|csv
-eldersRoutes.get('/:id/export', demoAuth, async (req, res) => {
-  const { format } = req.query;
-  // Implementasi sederhana untuk demo (placeholder)
-  res.json({ message: `Exporting to ${format}`, disclaimer: 'Data non-diagnostik.' });
-});
+eldersRoutes.get(
+  '/:id/export',
+  demoAuth,
+  requireRoles(Role.ADMIN_RT, Role.FAMILY),
+  async (req, res) => {
+    try {
+      const user = req.user!;
+      const id = String(req.params.id);
+      const format =
+        typeof req.query.format === 'string' ? req.query.format : 'csv';
+
+      const elder = await prisma.elder.findUnique({
+        where: { id },
+        select: { id: true, rtId: true, familyUserId: true, name: true },
+      });
+
+      if (!elder) {
+        res.status(404).json({
+          error: 'NOT_FOUND',
+          message: 'Profil lansia tidak ditemukan.',
+        });
+        return;
+      }
+
+      if (
+        (user.role === Role.ADMIN_RT && elder.rtId !== user.rtId) ||
+        (user.role === Role.FAMILY && elder.familyUserId !== user.id)
+      ) {
+        res.status(403).json({
+          error: 'FORBIDDEN',
+          message: 'Anda tidak memiliki akses untuk mengekspor data lansia ini.',
+        });
+        return;
+      }
+
+      res.json({
+        message: `Menyiapkan ekspor ${format.toUpperCase()} untuk ${elder.name}`,
+        format,
+        disclaimer:
+          'Sistem pemantauan komunitas dan peringatan dini non-diagnostik.',
+      });
+    } catch (error) {
+      console.error('Error exporting elder report:', error);
+      res.status(500).json({
+        error: 'INTERNAL_SERVER_ERROR',
+        message: 'Gagal mengekspor laporan.',
+      });
+    }
+  },
+);
+
+// GET /api/v1/elders/:id/thresholds
+eldersRoutes.get(
+  '/:id/thresholds',
+  demoAuth,
+  requireRoles(Role.ADMIN_RT, Role.FAMILY),
+  async (req, res) => {
+    try {
+      const user = req.user!;
+      const id = String(req.params.id);
+
+      const elder = await prisma.elder.findUnique({
+        where: { id },
+        select: { id: true, rtId: true, familyUserId: true },
+      });
+
+      if (!elder) {
+        res.status(404).json({
+          error: 'NOT_FOUND',
+          message: 'Profil lansia tidak ditemukan.',
+        });
+        return;
+      }
+
+      if (
+        (user.role === Role.ADMIN_RT && elder.rtId !== user.rtId) ||
+        (user.role === Role.FAMILY && elder.familyUserId !== user.id)
+      ) {
+        res.status(403).json({
+          error: 'FORBIDDEN',
+          message: 'Anda tidak memiliki akses ke pengaturan batas aman lansia ini.',
+        });
+        return;
+      }
+
+      const threshold = await prisma.threshold.findFirst({
+        where: { elderId: id },
+      });
+      if (!threshold) {
+        res.status(404).json({
+          error: 'NOT_FOUND',
+          message: 'Pengaturan batas aman belum tersedia.',
+        });
+        return;
+      }
+
+      res.json({ threshold });
+    } catch (error) {
+      console.error('Error fetching thresholds:', error);
+      res.status(500).json({
+        error: 'INTERNAL_SERVER_ERROR',
+        message: 'Gagal mengambil pengaturan batas aman.',
+      });
+    }
+  },
+);
 
 // PUT /api/v1/elders/:id/thresholds — FR-THR: Hard Safety Guardrails
 eldersRoutes.put(
@@ -883,37 +1157,126 @@ eldersRoutes.put(
   requireRoles(Role.ADMIN_RT, Role.FAMILY),
   async (req, res) => {
     try {
-      const { spo2Min, bpmMin, bpmMax, skinTempMin, skinTempMax } = req.body;
+      const user = req.user!;
+      const id = String(req.params.id);
+      const { spo2Min, bpmMin, bpmMax, skinTempMin, skinTempMax } = req.body as {
+        spo2Min?: unknown;
+        bpmMin?: unknown;
+        bpmMax?: unknown;
+        skinTempMin?: unknown;
+        skinTempMax?: unknown;
+      };
 
-      // Validasi Hard Guardrails
-      if (
-        spo2Min < 88 ||
-        bpmMin < 40 ||
-        bpmMax > 130 ||
-        bpmMin >= bpmMax ||
-        skinTempMax > 37.5
-      ) {
-        return res.status(400).json({
-          error: 'INVALID_THRESHOLD',
-          message: 'Nilai di luar rentang aman medis (SpO2 >= 88%, BPM 40-130, Temp <= 37.5°C).',
-        });
-      }
-
-      const updated = await prisma.threshold.update({
-        where: { elderId: req.params.id },
-        data: {
-          spo2Min,
-          bpmMin,
-          bpmMax,
-          skinTempMin,
-          skinTempMax,
-          usingGeneralBaseline: false, // Otomatis nonaktifkan baseline umum
-        },
+      const elder = await prisma.elder.findUnique({
+        where: { id },
+        select: { id: true, rtId: true, familyUserId: true },
       });
 
-      res.json({ message: 'Threshold diperbarui.', threshold: updated });
+      if (!elder) {
+        res.status(404).json({
+          error: 'NOT_FOUND',
+          message: 'Profil lansia tidak ditemukan.',
+        });
+        return;
+      }
+
+      if (
+        (user.role === Role.ADMIN_RT && elder.rtId !== user.rtId) ||
+        (user.role === Role.FAMILY && elder.familyUserId !== user.id)
+      ) {
+        res.status(403).json({
+          error: 'FORBIDDEN',
+          message: 'Anda tidak memiliki akses untuk mengubah batas aman lansia ini.',
+        });
+        return;
+      }
+
+      const parsedSpo2Min = Number(spo2Min);
+      const parsedBpmMin = Number(bpmMin);
+      const parsedBpmMax = Number(bpmMax);
+      const parsedTempMin = Number(skinTempMin ?? 32.0);
+      const parsedTempMax = Number(skinTempMax);
+
+      if (
+        !Number.isFinite(parsedSpo2Min) ||
+        !Number.isFinite(parsedBpmMin) ||
+        !Number.isFinite(parsedBpmMax) ||
+        !Number.isFinite(parsedTempMin) ||
+        !Number.isFinite(parsedTempMax) ||
+        parsedSpo2Min < 88 ||
+        parsedBpmMin < 40 ||
+        parsedBpmMax > 130 ||
+        parsedBpmMin >= parsedBpmMax ||
+        parsedTempMin >= parsedTempMax ||
+        parsedTempMax > 37.5
+      ) {
+        res.status(400).json({
+          error: 'INVALID_THRESHOLD',
+          message:
+            'Nilai di luar rentang aman non-diagnostik (SpO2 >= 88%, BPM 40–130, Suhu kulit <= 37.5°C).',
+        });
+        return;
+      }
+
+      const existingThreshold = await prisma.threshold.findUnique({
+        where: { elderId: id },
+      });
+
+      if (!existingThreshold) {
+        res.status(404).json({
+          error: 'NOT_FOUND',
+          message: 'Pengaturan batas aman tidak ditemukan.',
+        });
+        return;
+      }
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const nextThreshold = await tx.threshold.update({
+          where: { elderId: id },
+          data: {
+            spo2Min: Math.round(parsedSpo2Min),
+            bpmMin: Math.round(parsedBpmMin),
+            bpmMax: Math.round(parsedBpmMax),
+            skinTempMin: parsedTempMin,
+            skinTempMax: parsedTempMax,
+            usingGeneralBaseline: false,
+          },
+        });
+
+        await tx.thresholdAuditLog.create({
+          data: {
+            thresholdId: existingThreshold.id,
+            userId: user.id,
+            oldValue: {
+              spo2Min: existingThreshold.spo2Min,
+              bpmMin: existingThreshold.bpmMin,
+              bpmMax: existingThreshold.bpmMax,
+              skinTempMin: existingThreshold.skinTempMin,
+              skinTempMax: existingThreshold.skinTempMax,
+            },
+            newValue: {
+              spo2Min: nextThreshold.spo2Min,
+              bpmMin: nextThreshold.bpmMin,
+              bpmMax: nextThreshold.bpmMax,
+              skinTempMin: nextThreshold.skinTempMin,
+              skinTempMax: nextThreshold.skinTempMax,
+            },
+          },
+        });
+
+        return nextThreshold;
+      });
+
+      res.json({
+        message: 'Batas aman pemantauan berhasil diperbarui.',
+        threshold: updated,
+      });
     } catch (error) {
-      res.status(500).json({ error: 'INTERNAL_SERVER_ERROR' });
+      console.error('Error updating thresholds:', error);
+      res.status(500).json({
+        error: 'INTERNAL_SERVER_ERROR',
+        message: 'Gagal memperbarui batas aman pemantauan.',
+      });
     }
-  }
+  },
 );
