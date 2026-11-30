@@ -607,7 +607,30 @@ eldersRoutes.patch(
   },
 );
 
-// POST /api/v1/elders/:id/device (Khusus ADMIN_RT) — FR-DEV-02 & FR-DEV-03 (1 Gelang = 1 Lansia)
+// DELETE /api/v1/elders/:id/data — FR-PRV: Hapus seluruh data lansia
+eldersRoutes.delete(
+  '/:id/data',
+  demoAuth,
+  requireRoles(Role.ADMIN_RT, Role.FAMILY),
+  async (req, res) => {
+    try {
+      const id = String(req.params.id);
+      
+      // Transaksi hapus data (Data Minimization & Rights)
+      await prisma.$transaction([
+        prisma.threshold.deleteMany({ where: { elderId: id } }),
+        prisma.checkIn.deleteMany({ where: { elderId: id } }),
+        prisma.vitalLog.deleteMany({ where: { elderId: id } }),
+        prisma.alert.deleteMany({ where: { elderId: id } }),
+        prisma.elder.delete({ where: { id } })
+      ]);
+
+      res.json({ message: 'Seluruh data lansia telah dihapus permanen.' });
+    } catch (error) {
+      res.status(500).json({ error: 'Gagal menghapus data lansia.' });
+    }
+  }
+);
 eldersRoutes.post(
   '/:id/device',
   demoAuth,
@@ -830,13 +853,57 @@ eldersRoutes.get(
         },
       });
 
-      res.json({ checkIns });
-    } catch (error) {
-      console.error('Error fetching check-ins:', error);
-      res.status(500).json({
-        error: 'INTERNAL_SERVER_ERROR',
-        message: 'Gagal mengambil riwayat kunjungan.',
+
+// GET /api/v1/elders/:id/thresholds
+eldersRoutes.get('/:id/thresholds', demoAuth, async (req, res) => {
+  try {
+    const id = String(req.params.id);
+    const threshold = await prisma.threshold.findFirst({ where: { elderId: id } });
+    if (!threshold) return res.status(404).json({ error: 'NOT_FOUND' });
+    res.json({ threshold });
+  } catch (error) {
+    res.status(500).json({ error: 'INTERNAL_SERVER_ERROR' });
+  }
+});
+
+// PUT /api/v1/elders/:id/thresholds — FR-THR: Hard Safety Guardrails
+eldersRoutes.put(
+  '/:id/thresholds',
+  demoAuth,
+  requireRoles(Role.ADMIN_RT, Role.FAMILY),
+  async (req, res) => {
+    try {
+      const { spo2Min, bpmMin, bpmMax, skinTempMin, skinTempMax } = req.body;
+
+      // Validasi Hard Guardrails
+      if (
+        spo2Min < 88 ||
+        bpmMin < 40 ||
+        bpmMax > 130 ||
+        bpmMin >= bpmMax ||
+        skinTempMax > 37.5
+      ) {
+        return res.status(400).json({
+          error: 'INVALID_THRESHOLD',
+          message: 'Nilai di luar rentang aman medis (SpO2 >= 88%, BPM 40-130, Temp <= 37.5°C).',
+        });
+      }
+
+      const updated = await prisma.threshold.update({
+        where: { elderId: req.params.id },
+        data: {
+          spo2Min,
+          bpmMin,
+          bpmMax,
+          skinTempMin,
+          skinTempMax,
+          usingGeneralBaseline: false, // Otomatis nonaktifkan baseline umum
+        },
       });
+
+      res.json({ message: 'Threshold diperbarui.', threshold: updated });
+    } catch (error) {
+      res.status(500).json({ error: 'INTERNAL_SERVER_ERROR' });
     }
-  },
+  }
 );

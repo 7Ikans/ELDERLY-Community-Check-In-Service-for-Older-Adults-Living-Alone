@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elderly — Prototype UI/UX</title>
+  <meta name="description" content="High-fidelity interactive prototype for Elderly, a community-based elderly monitoring service." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <aside class="index" id="index">
+    <div class="index-head">
+      <div class="brand">
+        <span class="brand-mark" data-icon="heart-pulse"></span>
+        <div>
+          <strong>Elderly</strong>
+          <span>UI/UX Prototype</span>
+        </div>
+      </div>
+      <p class="index-note">Penjagaan lansia berbasis komunitas RT &amp; smartband. Klik layar mana pun untuk menjelajah alur.</p>
+    </div>
+    <nav class="index-nav" id="indexNav"></nav>
+    <div class="index-foot">
+      <span class="live-dot"></span> Prototipe interaktif · 402 × 874
+    </div>
+  </aside>
+
+  <button class="index-toggle" id="indexToggle" aria-label="Buka daftar layar">
+    <span data-icon="layers"></span>
+  </button>
+
+  <main class="stage">
+    <div class="device-wrap" id="deviceWrap">
+      <div class="device" id="device">
+        <div class="statusbar" id="statusbar">
+          <span class="sb-time">09.41</span>
+          <span class="sb-right">
+            <span data-icon="signal"></span>
+            <span data-icon="wifi"></span>
+            <span data-icon="battery-full"></span>
+          </span>
+        </div>
+        <div class="app" id="app"></div>
+        <div class="homebar" id="homebar"></div>
+        <div class="overlay-host" id="overlayHost"></div>
+        <div class="toast-host" id="toastHost"></div>
+      </div>
+      <p class="stage-caption">Elderly · RT 04 / RW 02 Srodol Wetan · Purwarupa high-fidelity</p>
+    </div>
+  </main>
+
+  <script src="js/core.js"></script>
+  <script src="js/screens-auth.js"></script>
+  <script src="js/screens-rt.js"></script>
+  <script src="js/screens-vol.js"></script>
+  <script src="js/screens-fam.js"></script>
+  <script src="js/screens-system.js"></script>
+  <script>
+    initIndex();
+    initRouter();
+  </script>
+</body>
+</html>
