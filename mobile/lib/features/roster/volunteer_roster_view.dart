@@ -18,6 +18,16 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
   bool _updatingAvailability = false;
   String? _statusFeedbackBanner;
 
+  static const _weekDays = <({String label, bool hasDot, bool isToday})>[
+    (label: 'Sen', hasDot: false, isToday: false),
+    (label: 'Sel', hasDot: true, isToday: false),
+    (label: 'Rab', hasDot: false, isToday: false),
+    (label: 'Kam', hasDot: true, isToday: false),
+    (label: 'Jum', hasDot: false, isToday: false),
+    (label: 'Sab', hasDot: false, isToday: false),
+    (label: 'Min', hasDot: true, isToday: true),
+  ];
+
   Future<void> _onToggleUnavailable(
     BuildContext context,
     bool markUnavailable,
@@ -134,18 +144,89 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
             }
           }
 
+          final backupName = data.rosters.isNotEmpty
+              ? data.rosters.first.backupVolunteer.name
+              : 'Relawan Cadangan';
+          final clusterTitle = data.rosters.isNotEmpty
+              ? data.rosters.first.microCluster.name
+              : (currentUser?.microCluster ?? 'Mikro-Klaster');
+
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               Text(
-                'Piket & Mikro-Klaster',
+                'Jadwal Jaga $clusterTitle',
                 style: textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
-                  letterSpacing: -0.3,
+                  letterSpacing: -0.4,
                 ),
               ),
               const SizedBox(height: 12),
+              // Strip jadwal mingguan ala Group-20.png
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.cardSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    for (final day in _weekDays)
+                      Expanded(
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: day.isToday
+                                  ? AppColors.navyDark
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  day.label,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: day.isToday || day.hasDot
+                                        ? FontWeight.w800
+                                        : FontWeight.w500,
+                                    color: day.isToday
+                                        ? Colors.white
+                                        : day.hasDot
+                                            ? AppColors.emeraldDark
+                                            : AppColors.slateMuted,
+                                  ),
+                                ),
+                                if (day.hasDot) ...[
+                                  const SizedBox(width: 2),
+                                  Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: day.isToday
+                                          ? const Color(0xFF34D399)
+                                          : AppColors.emeraldPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              // Kartu status piket & toggle Tidak Tersedia
               Card(
                 color: isUnavailable
                     ? AppColors.amberSoft
@@ -196,10 +277,10 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
               ),
               if (_statusFeedbackBanner != null ||
                   data.rosters.any((r) => r.isRedirected)) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Container(
                   key: const Key('volunteer-redirect-confirmation-banner'),
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AppColors.amberSoft,
                     borderRadius: BorderRadius.circular(14),
@@ -212,7 +293,7 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
                         Icons.swap_horiz_rounded,
                         color: AppColors.amberText,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _statusFeedbackBanner ??
@@ -220,7 +301,8 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
                           style: textTheme.bodySmall?.copyWith(
                             color: AppColors.amberText,
                             fontWeight: FontWeight.w700,
-                            height: 1.4,
+                            fontSize: 12,
+                            height: 1.35,
                           ),
                         ),
                       ),
@@ -228,12 +310,12 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
                   ),
                 ),
               ],
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
               Text(
                 'JADWAL KUNJUNGAN HARI INI',
                 style: textTheme.labelSmall?.copyWith(
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w700,
+                  color: AppColors.slateMuted,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: 0.6,
                 ),
               ),
@@ -246,99 +328,188 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
                   ),
                 )
               else
-                for (final roster in data.rosters) ...[
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${roster.microCluster.name} • ${roster.scheduleLabel}',
-                                  style: textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: roster.isRedirected
-                                      ? const Color(0xFFFEF3C7)
-                                      : AppColors.emeraldSoft,
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  roster.isRedirected
-                                      ? 'Dialihkan ke Cadangan'
-                                      : 'Piket Aktif',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: roster.isRedirected
-                                        ? AppColors.amberText
-                                        : AppColors.emeraldDark,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ],
+                for (var idx = 0; idx < data.rosters.length; idx++) ...[
+                  Builder(
+                    builder: (context) {
+                      final roster = data.rosters[idx];
+                      final isPrimaryToday = idx == 0 && !roster.isRedirected;
+
+                      return Container(
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          color: isPrimaryToday
+                              ? AppColors.emeraldSoft
+                              : AppColors.cardSurface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: roster.isRedirected
+                                ? AppColors.amberBorder
+                                : isPrimaryToday
+                                    ? AppColors.emeraldPrimary
+                                    : AppColors.borderSubtle,
+                            width: isPrimaryToday ? 1.4 : 1,
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Jam Kunjungan: ${roster.visitWindowStart}–${roster.visitWindowEnd} WIB (${roster.visitDays})',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceBackground,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                Text(
-                                  'Penanggung Jawab Aktif: ${roster.activeVolunteer.name}',
-                                  style: textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: roster.isRedirected
-                                        ? AppColors.amberText
-                                        : AppColors.emeraldDark,
+                                Expanded(
+                                  child: Text(
+                                    '${roster.microCluster.name} • ${roster.scheduleLabel}',
+                                    style: textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: isPrimaryToday
+                                          ? AppColors.emeraldDark
+                                          : AppColors.textPrimary,
+                                    ),
                                   ),
                                 ),
-                                Text(
-                                  'Relawan Cadangan: ${roster.backupVolunteer.name}',
-                                  style: textTheme.bodySmall?.copyWith(
-                                    color: AppColors.textSecondary,
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: roster.isRedirected
+                                        ? const Color(0xFFFEF3C7)
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: roster.isRedirected
+                                          ? AppColors.amberBorder
+                                          : AppColors.emeraldBorder,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    roster.isRedirected
+                                        ? 'Dialihkan ke Cadangan'
+                                        : 'Piket Aktif',
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: roster.isRedirected
+                                          ? AppColors.amberText
+                                          : AppColors.emeraldDark,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Jam Kunjungan: ${roster.visitWindowStart}–${roster.visitWindowEnd} WIB (${roster.visitDays})',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(11),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.borderSubtle,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Penanggung Jawab Aktif: ${roster.activeVolunteer.name}',
+                                    style: textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: roster.isRedirected
+                                          ? AppColors.amberText
+                                          : AppColors.emeraldDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Pendamping Cadangan: ${roster.backupVolunteer.name}',
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 10),
                 ],
-              const SizedBox(height: 14),
+              if (isUnavailable) ...[
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardSurface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: AppColors.amberBorder,
+                      width: 1.4,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.amberSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          '⏸ IZIN BERHALANGAN AKTIF',
+                          style: TextStyle(
+                            color: AppColors.amberText,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Tugas Jaga Dialihkan Sementara ke $backupName',
+                        textAlign: TextAlign.center,
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _updatingAvailability
+                              ? null
+                              : () => _onToggleUnavailable(context, false),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.emeraldPrimary,
+                          ),
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: const Text('Aktif Jaga Kembali Sekarang'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       'RUMAH LANSIA DI MIKRO-KLASTER (${clusterElders.length})',
                       style: textTheme.labelSmall?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w700,
+                        color: AppColors.slateMuted,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: 0.6,
                       ),
                     ),
@@ -359,22 +530,27 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
               for (final elder in clusterElders) ...[
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: 12),
                     child: Column(
                       children: [
                         ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: elder.currentStatusColor == 'MERAH'
-                                ? AppColors.redSoft
-                                : elder.currentStatusColor == 'KUNING'
-                                    ? AppColors.amberSoft
-                                    : AppColors.emeraldSoft,
+                          leading: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: elder.currentStatusColor == 'MERAH'
+                                  ? AppColors.redSoft
+                                  : elder.currentStatusColor == 'KUNING'
+                                      ? AppColors.amberSoft
+                                      : AppColors.emeraldSoft,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             child: Icon(
                               Icons.home_outlined,
                               color: elder.currentStatusColor == 'MERAH'
                                   ? AppColors.statusMerah
                                   : elder.currentStatusColor == 'KUNING'
-                                      ? AppColors.statusKuning
+                                      ? AppColors.amberText
                                       : AppColors.emeraldPrimary,
                             ),
                           ),
@@ -397,13 +573,14 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.skyBlueSoft,
+                              color: AppColors.infoSoft,
                               borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: AppColors.infoBorder),
                             ),
                             child: Text(
                               'No. ${elder.houseNumber}',
                               style: textTheme.labelSmall?.copyWith(
-                                color: AppColors.skyBlue,
+                                color: AppColors.infoText,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -421,6 +598,9 @@ class _VolunteerRosterViewState extends ConsumerState<VolunteerRosterView> {
                                     builder: (_) => CheckInFormPage(
                                       elderId: elder.id,
                                       elderName: elder.name,
+                                      houseLabel: elder.houseNumber != '-'
+                                          ? 'No. ${elder.houseNumber}'
+                                          : elder.address,
                                     ),
                                   ),
                                 );

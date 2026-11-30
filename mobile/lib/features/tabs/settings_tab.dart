@@ -1,15 +1,56 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/demo_role.dart';
 import '../../core/network/api_client.dart';
 import '../../core/providers/demo_role_provider.dart';
 import '../../core/theme/theme.dart';
 
-class SettingsTab extends ConsumerWidget {
+class SettingsTab extends ConsumerStatefulWidget {
   const SettingsTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsTab> createState() => _SettingsTabState();
+}
+
+class _SettingsTabState extends ConsumerState<SettingsTab> {
+  int _escalationMinutes = 3;
+  bool _maxSirenEnabled = true;
+  bool _quietHoursEnabled = false;
+
+  void _cycleEscalationMinutes() {
+    setState(() {
+      if (_escalationMinutes == 1) {
+        _escalationMinutes = 3;
+      } else if (_escalationMinutes == 3) {
+        _escalationMinutes = 5;
+      } else {
+        _escalationMinutes = 1;
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Batas waktu klaim diperbarui: $_escalationMinutes Menit.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _copyInviteCode() async {
+    const code = 'RT01-SMG';
+    await Clipboard.setData(const ClipboardData(text: code));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Kode undangan RT01-SMG disalin.'),
+        backgroundColor: AppColors.emeraldDark,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final session = ref.watch(demoRoleProvider);
     final apiClient = ref.watch(apiClientProvider);
     final textTheme = Theme.of(context).textTheme;
@@ -19,126 +60,284 @@ class SettingsTab extends ConsumerWidget {
     }
 
     final headers = apiClient.buildHeaders();
+    final isVolunteer = session.role == UserRole.volunteer;
+    final isFamily = session.role == UserRole.family;
+
+    final pageTitle = isVolunteer
+        ? 'Profil & Nada Alarm'
+        : isFamily
+            ? 'Pengaturan Keluarga'
+            : 'Pengaturan Wilayah RT';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         Text(
-          'Pengaturan Wilayah RT',
+          pageTitle,
           style: textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w800,
             color: AppColors.textPrimary,
+            letterSpacing: -0.4,
           ),
         ),
         const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'RT-01 — Ekosistem Elderly',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Pengguna Aktif: ${session.displayName} (${session.role.label})',
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                if (session.microCluster != null) ...[
-                  const SizedBox(height: 2),
+        if (isVolunteer) ...[
+          // Profil Relawan ala Group-22.png
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    'Mikro-Klaster: ${session.microCluster}',
-                    style: textTheme.bodySmall?.copyWith(
+                    session.displayName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Utama ${session.microCluster ?? "Klaster A"}  |  ✓ WA 0812-3456-0002 Aktif',
+                    style: const TextStyle(
                       color: AppColors.emeraldDark,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        // Kartu Navy Gelap terinspirasi desain Pengaturan Wilayah RT
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.navyDark,
-            borderRadius: BorderRadius.circular(18),
+          const SizedBox(height: 12),
+          Card(
+            child: SwitchListTile(
+              value: _maxSirenEnabled,
+              activeThumbColor: AppColors.emeraldPrimary,
+              title: const Text(
+                'Nada Sirine Darurat Maksimal',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+              ),
+              subtitle: const Text(
+                'Tetap berbunyi nyaring meski HP mode hening',
+                style: TextStyle(fontSize: 12, color: AppColors.slateMuted),
+              ),
+              onChanged: (v) => setState(() => _maxSirenEnabled = v),
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Header Otomatis Request HTTP (Mode Demo)',
-                style: textTheme.bodySmall?.copyWith(
-                  color: Colors.white70,
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    _maxSirenEnabled
+                        ? 'Uji nada sirine darurat aktif (Volume Maksimal).'
+                        : 'Nada sirine mengikuti mode suara perangkat.',
+                  ),
+                  backgroundColor: AppColors.navyDark,
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'x-demo-user-id: ${headers['x-demo-user-id']}',
-                style: textTheme.titleSmall?.copyWith(
-                  color: AppColors.statusHijau,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                'x-demo-role: ${headers['x-demo-role']}',
-                style: textTheme.titleSmall?.copyWith(
-                  color: AppColors.statusHijau,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
+              );
+            },
+            icon: const Icon(Icons.volume_up_rounded, size: 18),
+            label: const Text('Coba Bunyikan Nada Alarm Darurat'),
           ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
+        ] else if (isFamily) ...[
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'RT-01 — Akses Wali Keluarga',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Wali Aktif: ${session.displayName}',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.slateMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: SwitchListTile(
+              value: _quietHoursEnabled,
+              activeThumbColor: AppColors.emeraldPrimary,
+              title: const Text(
+                'Jam Tenang Notifikasi Rutin',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+              ),
+              subtitle: const Text(
+                'Heningkan notif check-in rutin 22.00–06.00 (Darurat tetap bunyi)',
+                style: TextStyle(fontSize: 12, color: AppColors.slateMuted),
+              ),
+              onChanged: (v) => setState(() => _quietHoursEnabled = v),
+            ),
+          ),
+        ] else ...[
+          // Pengaturan Wilayah RT ala Group-16.png
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'RT 01 / RW 02 — Kel. Srondol Wetan',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Ketua RT: ${session.displayName}',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.slateMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
             padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.navyDark,
+              borderRadius: BorderRadius.circular(18),
+            ),
             child: Row(
               children: [
-                Expanded(
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Batas Waktu Tunggu Relawan Utama',
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                        'Kode Undangan Aplikasi Warga',
+                        style: TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      SizedBox(height: 5),
                       Text(
-                        'Otomatis oper ke relawan cadangan bila belum diklaim',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
+                        'RT01-SMG',
+                        style: TextStyle(
+                          color: Color(0xFF34D399),
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: _copyInviteCode,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.navy800,
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: AppColors.navy700),
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  child: const Text(
+                    'Salin Kode',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _cycleEscalationMinutes,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Batas Waktu Tunggu Relawan Utama',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Otomatis oper ke cadangan bila belum diklaim',
+                            style: TextStyle(
+                              color: AppColors.slateMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '$_escalationMinutes Menit ›',
+                      style: const TextStyle(
+                        color: AppColors.emeraldPrimary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        // Ringkasan Header Demo HTTP untuk pengujian RBAC tanpa login
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Header Request HTTP Aktif (Mode Demo)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    color: AppColors.slateMuted,
+                  ),
+                ),
+                const SizedBox(height: 6),
                 Text(
-                  '3 Menit ›',
-                  style: textTheme.titleSmall?.copyWith(
-                    color: AppColors.emeraldPrimary,
-                    fontWeight: FontWeight.w800,
+                  'x-demo-user-id: ${headers['x-demo-user-id']}  •  x-demo-role: ${headers['x-demo-role']}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.emeraldDark,
                   ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -151,7 +350,15 @@ class SettingsTab extends ConsumerWidget {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 4),
+                Text(
+                  'Tanpa login — ganti peran secara instan untuk mencoba tiap perspektif.',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: AppColors.slateMuted,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 for (final role in UserRole.values) ...[
                   if (role == session.role)
                     FilledButton.icon(
@@ -191,7 +398,7 @@ class SettingsTab extends ConsumerWidget {
               foregroundColor: AppColors.redText,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
-            icon: const Icon(Icons.logout_rounded),
+            icon: const Icon(Icons.swap_horizontal_circle_outlined),
             label: const Text(
               'Kembali ke Halaman Pilih Peran Demo',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -202,7 +409,8 @@ class SettingsTab extends ConsumerWidget {
         Text(
           'Catatan Non-Diagnostik: Aplikasi ini tidak memberikan diagnosis medis. Segera hubungi tenaga medis atau layanan darurat 112 bila ditemukan kondisi darurat.',
           style: textTheme.bodySmall?.copyWith(
-            color: AppColors.textSecondary,
+            color: AppColors.slateMuted,
+            fontSize: 11.5,
             height: 1.4,
           ),
         ),

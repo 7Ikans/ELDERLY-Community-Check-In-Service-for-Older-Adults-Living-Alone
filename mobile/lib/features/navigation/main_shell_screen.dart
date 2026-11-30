@@ -77,42 +77,85 @@ class MainShellScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 60,
         titleSpacing: 16,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(activeTab.label),
             Text(
-              '${session.role.label} • ${session.displayName}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              activeTab.label,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const SizedBox(height: 1),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
                     color: AppColors.emeraldPrimary,
-                    fontWeight: FontWeight.w600,
+                    shape: BoxShape.circle,
                   ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'RT-01 • ${session.role.label} • ${session.displayName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.slateMuted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 14),
-            child: ActionChip(
+            child: InkWell(
               key: const Key('appbar-switch-role-button'),
-              avatar: const Icon(
-                Icons.swap_horiz_rounded,
-                size: 16,
-                color: AppColors.emeraldDark,
-              ),
-              label: const Text(
-                'Ganti Peran',
-                style: TextStyle(
-                  color: AppColors.emeraldDark,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
+              onTap: () => showRoleSwitcherSheet(context, ref),
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.emeraldSoft,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.emeraldBorder),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.swap_horiz_rounded,
+                      size: 15,
+                      color: AppColors.emeraldDark,
+                    ),
+                    SizedBox(width: 5),
+                    Text(
+                      'Ganti Peran',
+                      style: TextStyle(
+                        color: AppColors.emeraldDark,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              backgroundColor: AppColors.emeraldSoft,
-              side: const BorderSide(color: AppColors.emeraldBorder),
-              shape: const StadiumBorder(),
-              onPressed: () => showRoleSwitcherSheet(context, ref),
             ),
           ),
         ],
@@ -130,9 +173,9 @@ class MainShellScreen extends ConsumerWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 14,
-              offset: const Offset(0, -4),
+              color: AppColors.navyDark.withValues(alpha: 0.06),
+              blurRadius: 20,
+              offset: const Offset(0, -6),
             ),
           ],
         ),

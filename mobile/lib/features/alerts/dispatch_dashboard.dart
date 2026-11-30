@@ -131,13 +131,15 @@ class _FamilyDispatchDashboardState
         title: const Text('Live Dispatch Darurat'),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
         children: [
+          _DispatchProgressStepper(state: state),
+          const SizedBox(height: 14),
           _buildStateHeaderCard(context, currentAlert, state),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(15),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -147,11 +149,11 @@ class _FamilyDispatchDashboardState
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Text(
                     '${currentAlert.elder.address} • ${currentAlert.elder.microCluster}',
                     style: textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: AppColors.slateMuted,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -162,7 +164,7 @@ class _FamilyDispatchDashboardState
                     ),
                   ),
                   if (vitals != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
@@ -180,7 +182,7 @@ class _FamilyDispatchDashboardState
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (state == DispatchState.searching) ...[
             OutlinedButton.icon(
               key: const Key('mute-alarm-button'),
@@ -194,12 +196,12 @@ class _FamilyDispatchDashboardState
                     : 'Redam Suara / Getar',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Text(
               'PINTAS KONTAK DARURAT',
               style: textTheme.labelSmall?.copyWith(
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w700,
+                color: AppColors.slateMuted,
+                fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
               ),
             ),
@@ -242,7 +244,7 @@ class _FamilyDispatchDashboardState
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             FilledButton.icon(
               key: const Key('family-handle-self-button'),
               onPressed: _submitting ? null : () => _handleSelf(currentAlert),
@@ -297,10 +299,18 @@ class _FamilyDispatchDashboardState
         ),
         child: Column(
           children: [
-            const Icon(
-              Icons.check_circle_rounded,
-              color: AppColors.emeraldPrimary,
-              size: 56,
+            Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                color: AppColors.emeraldPrimary.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.emeraldPrimary,
+                size: 40,
+              ),
             ),
             const SizedBox(height: 10),
             Text(
@@ -344,12 +354,35 @@ class _FamilyDispatchDashboardState
         ),
         child: Column(
           children: [
-            const Icon(
-              Icons.directions_run_rounded,
-              color: AppColors.amberText,
-              size: 56,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.emeraldSoft,
+                  child: const Icon(
+                    Icons.person_rounded,
+                    color: AppColors.emeraldDark,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    color: AppColors.amberText,
+                  ),
+                ),
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.navyDark,
+                  child: const Icon(
+                    Icons.home_rounded,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Text(
               alert.handledByFamily
                   ? 'Ditangani Sendiri oleh Keluarga'
@@ -378,7 +411,7 @@ class _FamilyDispatchDashboardState
       decoration: BoxDecoration(
         color: AppColors.redSoft,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.redBorder, width: 1.5),
+        border: Border.all(color: AppColors.redBorder, width: 1.4),
       ),
       child: Column(
         children: [
@@ -399,17 +432,149 @@ class _FamilyDispatchDashboardState
               color: AppColors.redText,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Waktu berjalan: ${_formatElapsed(_elapsedSeconds)} • Eskalasi otomatis dalam 3 menit bila belum diklaim',
-            textAlign: TextAlign.center,
-            style: textTheme.bodySmall?.copyWith(
-              color: AppColors.redText,
-              fontWeight: FontWeight.w600,
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.redBorder),
+            ),
+            child: Text(
+              'Waktu berjalan: ${_formatElapsed(_elapsedSeconds)} • Eskalasi otomatis 3 menit',
+              textAlign: TextAlign.center,
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.redText,
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DispatchProgressStepper extends StatelessWidget {
+  const _DispatchProgressStepper({required this.state});
+
+  final DispatchState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final step = state == DispatchState.searching
+        ? 0
+        : state == DispatchState.claimed
+            ? 1
+            : 2;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            _StepNode(
+              index: 1,
+              label: 'Mencari',
+              active: step >= 0,
+              current: step == 0,
+              color: step == 0 ? AppColors.statusMerah : AppColors.emeraldPrimary,
+            ),
+            Expanded(
+              child: Container(
+                height: 2,
+                color: step >= 1
+                    ? AppColors.emeraldPrimary
+                    : AppColors.borderSubtle,
+              ),
+            ),
+            _StepNode(
+              index: 2,
+              label: 'Menuju',
+              active: step >= 1,
+              current: step == 1,
+              color: step == 1
+                  ? AppColors.statusKuning
+                  : step > 1
+                      ? AppColors.emeraldPrimary
+                      : AppColors.slate400,
+            ),
+            Expanded(
+              child: Container(
+                height: 2,
+                color: step >= 2
+                    ? AppColors.emeraldPrimary
+                    : AppColors.borderSubtle,
+              ),
+            ),
+            _StepNode(
+              index: 3,
+              label: 'Selesai',
+              active: step >= 2,
+              current: step == 2,
+              color: step == 2 ? AppColors.emeraldPrimary : AppColors.slate400,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StepNode extends StatelessWidget {
+  const _StepNode({
+    required this.index,
+    required this.label,
+    required this.active,
+    required this.current,
+    required this.color,
+  });
+
+  final int index;
+  final String label;
+  final bool active;
+  final bool current;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: active ? color : AppColors.surfaceBackground,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: active ? color : AppColors.borderStrong,
+            ),
+          ),
+          child: Center(
+            child: active && !current
+                ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                : Text(
+                    '$index',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: active ? Colors.white : AppColors.slateMuted,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+            color: active ? AppColors.textPrimary : AppColors.slate400,
+          ),
+        ),
+      ],
     );
   }
 }
